@@ -1,0 +1,601 @@
+// ShareShelf pilot web app.
+// Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
+const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
+const MAX_PHOTOS = 5;
+const CHECKLIST = [
+  ['works', 'The item works'],
+  ['complete', 'All parts and accessories are there'],
+  ['damage', 'No new damage'],
+  ['clean', 'Clean and ready to use'],
+];
+const STATUS_TEXT = {
+  requested: 'Requested', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled',
+  picked_up: 'In use', completed: 'Completed',
+};
+
+const view = document.getElementById('view');
+const tabs = document.getElementById('tabs');
+const toastEl = document.getElementById('toast');
+
+let sb = null;
+let me = null;        // auth user
+let profile = null;   // public.profiles row
+
+// ---------- helpers ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
+const today = () => new Date().toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
+const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+function toast(msg, isError = false) {
+  toastEl.textContent = msg;
+  toastEl.className = 'toast' + (isError ? ' error' : '');
+  toastEl.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { toastEl.hidden = true; }, isError ? 5000 : 2800);
+}
+function fail(err, fallback = 'Something went wrong. Please try again.') {
+  console.error(err);
+  toast(err?.message || fallback, true);
+}
+function setView(html) {
+  view.innerHTML = html;
+  view.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function busy(btn, on, text) {
+  if (!btn) return;
+  if (on) { btn.dataset.label = btn.textContent; btn.textContent = text || 'Please wait…'; btn.disabled = true; }
+  else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
+}
+
+// Signed URLs for private photo buckets, cached for the session.
+const urlCache = new Map();
+async function photoUrls(bucket, paths) {
+  const missing = paths.filter((p) => !urlCache.has(bucket + '/' + p));
+  if (missing.length) {
+    const { data, error } = await sb.storage.from(bucket).createSignedUrls(missing, 60 * 60 * 6);
+    if (error) throw error;
+    data.forEach((d) => { if (d.signedUrl) urlCache.set(bucket + '/' + d.path, d.signedUrl); });
+  }
+  return paths.map((p) => urlCache.get(bucket + '/' + p)).filter(Boolean);
+}
+
+// Resize photos on the phone before upload: max 1280 px, JPEG. Phone photos are often 3–8 MB.
+async function compress(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.82));
+    return blob || file;
+  } catch {
+    return file; // unsupported format: upload as is
+  }
+}
+
+// Photo picker: one button opens the camera, the other the gallery or files.
+function photoPicker(id, label) {
+  return `
+    <div class="stack">
+      <span class="small" style="font-weight:600">${esc(label)}</span>
+      <div class="photo-pick">
+        <label class="btn secondary" for="${id}-cam">Take photo</label>
+        <input class="sr-only" id="${id}-cam" type="file" accept="image/*" capture="environment">
+        <label class="btn secondary" for="${id}-files">Choose files</label>
+        <input class="sr-only" id="${id}-files" type="file" accept="image/*" multiple>
+      </div>
+      <div class="previews" id="${id}-previews"></div>
+      <small class="muted" id="${id}-hint">Up to ${MAX_PHOTOS} photos.</small>
+    </div>`;
+}
+function bindPhotoPicker(id, files) {
+  const box = document.getElementById(id + '-previews');
+  const render = () => {
+    box.innerHTML = files.map((f, i) => `<div class="preview"><img src="${URL.createObjectURL(f)}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
+  };
+  const add = async (list) => {
+    for (const f of list) {
+      if (files.length >= MAX_PHOTOS) { toast(`You can add up to ${MAX_PHOTOS} photos.`, true); break; }
+      if (!f.type.startsWith('image/')) continue;
+      files.push(await compress(f));
+    }
+    render();
+  };
+  ['cam', 'files'].forEach((k) => {
+    const input = document.getElementById(`${id}-${k}`);
+    input.addEventListener('change', async () => { await add([...input.files]); input.value = ''; });
+  });
+  box.addEventListener('click', (e) => {
+    const i = e.target.dataset?.rm;
+    if (i !== undefined) { files.splice(Number(i), 1); render(); }
+  });
+}
+async function uploadPhotos(bucket, prefix, files) {
+  const paths = [];
+  for (let i = 0; i < files.length; i++) {
+    const path = `${prefix}/${Date.now()}-${i}.jpg`;
+    const { error } = await sb.storage.from(bucket).upload(path, files[i], { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    paths.push(path);
+  }
+  return paths;
+}
+
+// ---------- routing ----------
+const routes = [
+  [/^\/$/, renderHome],
+  [/^\/login$/, renderLogin],
+  [/^\/item\/([\w-]+)$/, renderItem],
+  [/^\/new$/, renderNew],
+  [/^\/rentals$/, renderRentals],
+  [/^\/handover\/([\w-]+)\/(pickup|return)$/, renderHandover],
+  [/^\/review\/([\w-]+)$/, renderReview],
+  [/^\/me$/, renderMe],
+];
+async function router() {
+  const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
+  if (!me && path !== '/login') { location.hash = '#/login'; return; }
+  tabs.hidden = !me;
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/rentals') || path.startsWith('/handover') || path.startsWith('/review') ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
+  for (const [re, fn] of routes) {
+    const m = path.match(re);
+    if (m) {
+      try { await fn(...m.slice(1)); } catch (err) { fail(err); }
+      return;
+    }
+  }
+  location.hash = '#/';
+}
+
+// ---------- login ----------
+async function renderLogin() {
+  if (me) { location.hash = '#/'; return; }
+  setView(`
+    <section class="hero-login">
+      <h1>Rent it. Use it. Return it.</h1>
+      <p>Borrow everyday things from people nearby in Tallinn, or earn from gear you rarely use.</p>
+    </section>
+    <div class="segmented" role="group" aria-label="Account">
+      <button type="button" id="m-in" aria-pressed="true">Sign in</button>
+      <button type="button" id="m-up" aria-pressed="false">Create account</button>
+    </div>
+    <form id="auth" class="stack card">
+      <label class="field" id="name-wrap" hidden>Your first name<input id="name" autocomplete="given-name" maxlength="60"></label>
+      <label class="field">Email<input id="email" type="email" autocomplete="email" required></label>
+      <label class="field">Password<input id="pw" type="password" autocomplete="current-password" minlength="6" required><small>At least 6 characters.</small></label>
+      <button class="btn block" id="go">Sign in</button>
+    </form>
+    <p class="muted small center">ShareShelf pilot. Read our <a href="../privacy.html">privacy notice</a>.</p>`);
+  let mode = 'in';
+  const setMode = (m) => {
+    mode = m;
+    document.getElementById('m-in').setAttribute('aria-pressed', m === 'in');
+    document.getElementById('m-up').setAttribute('aria-pressed', m === 'up');
+    document.getElementById('name-wrap').hidden = m === 'in';
+    document.getElementById('name').required = m === 'up';
+    document.getElementById('pw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+    document.getElementById('go').textContent = m === 'in' ? 'Sign in' : 'Create account';
+  };
+  document.getElementById('m-in').onclick = () => setMode('in');
+  document.getElementById('m-up').onclick = () => setMode('up');
+  document.getElementById('auth').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('go');
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('pw').value;
+    busy(btn, true);
+    try {
+      if (mode === 'up') {
+        const display_name = document.getElementById('name').value.trim();
+        const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name } } });
+        if (error) throw error;
+        if (!data.session) { toast('Account created. Check your email to confirm, then sign in.'); setMode('in'); return; }
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+    } catch (err) { fail(err); } finally { busy(btn, false); }
+  });
+}
+
+// ---------- explore ----------
+let homeFilter = { q: '', cat: 'All' };
+async function renderHome() {
+  setView(`
+    <div class="stack">
+      <h1>What do you need?</h1>
+      <div class="search"><input id="q" type="search" placeholder="Search drills, tents, cameras…" aria-label="Search" value="${esc(homeFilter.q)}"></div>
+      <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(c)}</button>`).join('')}</div>
+    </div>
+    <div id="list" class="items"><p class="muted">Loading items…</p></div>`);
+  const { data, error } = await sb.from('items')
+    .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name)')
+    .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  const first = data.map((i) => i.photo_paths[0]).filter(Boolean);
+  const urls = first.length ? await photoUrls('item-photos', first) : [];
+  const urlOf = Object.fromEntries(first.map((p, i) => [p, urls[i]]));
+  const draw = () => {
+    const q = homeFilter.q.toLowerCase();
+    const list = data.filter((i) => (homeFilter.cat === 'All' || i.category === homeFilter.cat) &&
+      (!q || (i.title + ' ' + i.category + ' ' + i.district).toLowerCase().includes(q)));
+    const el = document.getElementById('list');
+    if (!list.length) {
+      el.outerHTML = `<div id="list" class="empty"><h3>${data.length ? 'Nothing matches yet' : 'No items listed yet'}</h3><p class="muted">Be the first to list something people nearby could use.</p><a class="btn" href="#/new">List an item</a></div>`;
+      return;
+    }
+    el.outerHTML = `<div id="list" class="items">${list.map((i) => `
+      <a class="item-card" href="#/item/${i.id}">
+        <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(i.category)}</div>
+        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${eur(i.price_per_day)} / day</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · yours' : ''}</span></div>
+      </a>`).join('')}</div>`;
+  };
+  draw();
+  document.getElementById('q').addEventListener('input', (e) => { homeFilter.q = e.target.value; draw(); });
+  document.getElementById('cats').addEventListener('click', (e) => {
+    const c = e.target.dataset?.cat; if (!c) return;
+    homeFilter.cat = c;
+    document.querySelectorAll('#cats .chip').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === c));
+    draw();
+  });
+}
+
+// ---------- item page and booking ----------
+async function renderItem(id) {
+  setView('<p class="muted center pad">Loading…</p>');
+  const { data: it, error } = await sb.from('items').select('*, profiles(display_name)').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!it) { setView('<div class="empty"><h3>This item is no longer available</h3><a class="btn" href="#/">Back to explore</a></div>'); return; }
+  const [urls, rev] = await Promise.all([
+    it.photo_paths.length ? photoUrls('item-photos', it.photo_paths) : [],
+    sb.from('reviews').select('rating').eq('reviewee_id', it.owner_id),
+  ]);
+  const ratings = rev.data || [];
+  const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
+  const mine = it.owner_id === me.id;
+  setView(`
+    <a class="link" href="#/">← Back</a>
+    ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(it.category)}</div>`}
+    <div class="stack">
+      <span class="meta">${esc(it.category)} · ${esc(it.district)}</span>
+      <h1>${esc(it.title)}</h1>
+      <p class="muted">Owner: ${esc(it.profiles?.display_name || 'ShareShelf user')}${avg ? ` · ★ ${avg} (${ratings.length})` : ' · no ratings yet'}</p>
+      ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
+    </div>
+    <div class="facts">
+      <div class="fact"><b>${eur(it.price_per_day)}</b><span>per day</span></div>
+      <div class="fact"><b>${eur(it.deposit)}</b><span>deposit</span></div>
+      <div class="fact"><b>${eur(it.item_value)}</b><span>item value</span></div>
+    </div>
+    ${mine ? `<div class="card stack"><p>This is your item.</p><a class="btn secondary" href="#/me">Manage your items</a></div>` : `
+    <form id="book" class="card stack">
+      <h2>Book it</h2>
+      <div class="grid2">
+        <label class="field">From<input id="from" type="date" min="${today()}" value="${today()}" required></label>
+        <label class="field">To<input id="to" type="date" min="${today()}" value="${today()}" required></label>
+      </div>
+      <div class="total" id="sum"></div>
+      <label class="field">Message to the owner<textarea id="msg" maxlength="500" placeholder="When would you like to pick it up? How can the owner reach you, for example Telegram @name?" required></textarea><small>The owner sees this after you send the request.</small></label>
+      <button class="btn block" id="send">Send booking request</button>
+      <p class="muted small">Pilot: no money is charged in the app yet. You pay the owner and hand over the deposit as agreed, and both of you check the item with the app at pickup and return.</p>
+    </form>`}`);
+  if (mine) return;
+  const from = document.getElementById('from'), to = document.getElementById('to');
+  const sum = () => {
+    if (to.value < from.value) to.value = from.value;
+    to.min = from.value;
+    const d = daysBetween(from.value, to.value);
+    document.getElementById('sum').innerHTML = d > 14
+      ? `<span style="color:var(--coral);font-weight:700">Bookings are limited to 14 days.</span>`
+      : `<div class="spread"><span>${d} day${d > 1 ? 's' : ''} × ${eur(it.price_per_day)}</span><b>${eur(d * it.price_per_day)}</b></div><div class="spread muted small"><span>Deposit, returned after the check</span><span>${eur(it.deposit)}</span></div>`;
+    document.getElementById('send').disabled = d > 14;
+  };
+  from.onchange = sum; to.onchange = sum; sum();
+  document.getElementById('book').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('send');
+    busy(btn, true, 'Sending…');
+    try {
+      const { error: err } = await sb.from('bookings').insert({
+        item_id: it.id, renter_id: me.id, start_date: from.value, end_date: to.value,
+        renter_message: document.getElementById('msg').value.trim(),
+      });
+      if (err) throw err;
+      toast('Request sent. The owner will confirm it.');
+      location.hash = '#/rentals';
+    } catch (err) { fail(err); busy(btn, false); }
+  });
+}
+
+// ---------- list an item ----------
+async function renderNew() {
+  const files = [];
+  setView(`
+    <h1>List an item</h1>
+    <form id="new" class="stack">
+      <div class="card">${photoPicker('ph', 'Photos')}</div>
+      <div class="card stack">
+        <label class="field">Title<input id="title" maxlength="80" required placeholder="e.g. Cordless drill with bits"></label>
+        <div class="grid2">
+          <label class="field">Category<select id="cat" required>${CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
+          <label class="field">District<select id="dist" required>${DISTRICTS.map((d) => `<option${profile?.district === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+        </div>
+        <label class="field">Description<textarea id="desc" maxlength="1000" placeholder="What's included, condition, anything the renter should know."></textarea></label>
+      </div>
+      <div class="card stack">
+        <div class="grid2">
+          <label class="field">Price per day (€)<input id="price" type="number" inputmode="decimal" min="1" max="200" step="0.5" required></label>
+          <label class="field">Deposit (€)<input id="dep" type="number" inputmode="decimal" min="0" max="500" step="1" required></label>
+        </div>
+        <label class="field">Item value (€)<input id="val" type="number" inputmode="decimal" min="1" max="500" step="1" required><small>During the pilot, items are capped at €500.</small></label>
+        <p class="muted small" id="tip">Tip: a deposit of about 20–30% of the item's value is common.</p>
+      </div>
+      <button class="btn block" id="save">Publish listing</button>
+    </form>`);
+  bindPhotoPicker('ph', files);
+  document.getElementById('val').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    document.getElementById('tip').textContent = v > 500 ? 'Pilot items are capped at €500.' : v ? `Suggested deposit: about ${eur(Math.round(v * 0.25))}.` : "Tip: a deposit of about 20–30% of the item's value is common.";
+  });
+  document.getElementById('new').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!files.length) { toast('Add at least one photo so renters can see the item.', true); return; }
+    const btn = document.getElementById('save');
+    busy(btn, true, 'Uploading photos…');
+    try {
+      const id = crypto.randomUUID();
+      const photo_paths = await uploadPhotos('item-photos', `${me.id}/${id}`, files);
+      busy(btn, true, 'Publishing…');
+      const { error } = await sb.from('items').insert({
+        id, owner_id: me.id, photo_paths,
+        title: document.getElementById('title').value.trim(),
+        category: document.getElementById('cat').value,
+        district: document.getElementById('dist').value,
+        description: document.getElementById('desc').value.trim() || null,
+        price_per_day: Number(document.getElementById('price').value),
+        deposit: Number(document.getElementById('dep').value),
+        item_value: Number(document.getElementById('val').value),
+      });
+      if (error) throw error;
+      toast('Your item is live.');
+      location.hash = '#/item/' + id;
+    } catch (err) { fail(err); busy(btn, false); }
+  });
+}
+
+// ---------- rentals ----------
+let rentalsTab = 'renting';
+async function renderRentals() {
+  setView(`
+    <h1>Rentals</h1>
+    <div class="segmented" role="group" aria-label="Show">
+      <button type="button" data-t="renting" aria-pressed="${rentalsTab === 'renting'}">I'm renting</button>
+      <button type="button" data-t="lending" aria-pressed="${rentalsTab === 'lending'}">My items</button>
+    </div>
+    <div id="blist" class="stack"><p class="muted">Loading…</p></div>`);
+  view.querySelector('.segmented').addEventListener('click', (e) => {
+    const t = e.target.dataset?.t; if (t && t !== rentalsTab) { rentalsTab = t; renderRentals(); }
+  });
+  const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
+  const { data, error } = await sb.from('bookings')
+    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .eq(col, me.id).order('created_at', { ascending: false });
+  if (error) throw error;
+  const box = document.getElementById('blist');
+  if (!data.length) {
+    box.innerHTML = rentalsTab === 'renting'
+      ? '<div class="empty"><h3>No rentals yet</h3><p class="muted">Find something nearby and send a booking request.</p><a class="btn" href="#/">Explore items</a></div>'
+      : '<div class="empty"><h3>No requests for your items yet</h3><p class="muted">Requests from renters appear here.</p><a class="btn" href="#/new">List an item</a></div>';
+    return;
+  }
+  const { data: myReviews } = await sb.from('reviews').select('booking_id').eq('reviewer_id', me.id);
+  const reviewed = new Set((myReviews || []).map((r) => r.booking_id));
+  const first = data.map((b) => b.items?.photo_paths?.[0]).filter(Boolean);
+  const urls = first.length ? await photoUrls('item-photos', first) : [];
+  const urlOf = Object.fromEntries(first.map((p, i) => [p, urls[i]]));
+  box.innerHTML = data.map((b) => bookingCard(b, urlOf, reviewed)).join('');
+  box.addEventListener('click', onBookingAction);
+  box.addEventListener('submit', onBookingAction);
+}
+function bookingCard(b, urlOf, reviewed) {
+  const owner = b.owner_id === me.id;
+  const other = owner ? b.renter?.display_name : b.owner?.display_name;
+  const img = urlOf[b.items?.photo_paths?.[0]];
+  let actions = '';
+  if (owner && b.status === 'requested') {
+    actions = `<form class="stack" data-act="confirm" data-id="${b.id}">
+      <label class="field">Reply to ${esc(other || 'the renter')}<textarea name="note" maxlength="500" required placeholder="Where and when to meet, and how to reach you."></textarea></label>
+      <div class="row"><button class="btn">Confirm</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">Decline</button></div></form>`;
+  } else if (!owner && (b.status === 'requested' || b.status === 'confirmed')) {
+    actions = `<div class="row">${b.status === 'confirmed' ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>` : ''}<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel request</button></div>`;
+  } else if (owner && b.status === 'confirmed') {
+    actions = `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>`;
+  } else if (owner && b.status === 'picked_up') {
+    actions = `<a class="btn" href="#/handover/${b.id}/return">Return check</a>`;
+  } else if (b.status === 'completed' && !reviewed.has(b.id)) {
+    actions = `<a class="btn secondary" href="#/review/${b.id}">Rate ${esc(other || '')}</a>`;
+  }
+  const notes = [
+    b.renter_message ? `<div class="note"><b>${owner ? esc(b.renter?.display_name || 'Renter') : 'You'} wrote:</b>\n${esc(b.renter_message)}</div>` : '',
+    b.owner_note ? `<div class="note"><b>${owner ? 'You' : esc(b.owner?.display_name || 'Owner')} replied:</b>\n${esc(b.owner_note)}</div>` : '',
+  ].join('');
+  const hint = !owner && b.status === 'picked_up' ? '<p class="muted small">When you return the item, the owner checks it in the app and closes the rental.</p>' : '';
+  return `<article class="card booking">
+    <div class="head">
+      <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
+      <div class="stack" style="gap:2px;min-width:0">
+        <b>${esc(b.items?.title || 'Item')}</b>
+        <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)} · deposit ${eur(b.deposit)}</span>
+        <span class="meta">${owner ? 'Renter' : 'Owner'}: ${esc(other || 'ShareShelf user')}</span>
+      </div>
+    </div>
+    <div><span class="status ${b.status}">${STATUS_TEXT[b.status]}</span></div>
+    ${notes}${hint}${actions}
+  </article>`;
+}
+async function onBookingAction(e) {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  if (e.type === 'click' && act === 'confirm') return; // the confirm form submits
+  if (e.type === 'submit') e.preventDefault();
+  const patch = act === 'confirm'
+    ? { status: 'confirmed', owner_note: el.querySelector('textarea').value.trim() }
+    : act === 'decline' ? { status: 'declined' } : act === 'cancel' ? { status: 'cancelled' } : null;
+  if (!patch) return;
+  const { error } = await sb.from('bookings').update(patch).eq('id', id);
+  if (error) { fail(error); return; }
+  toast({ confirm: 'Booking confirmed.', decline: 'Request declined.', cancel: 'Request cancelled.' }[act]);
+  renderRentals();
+}
+
+// ---------- pickup and return checks ----------
+async function renderHandover(id, kind) {
+  const { data: b, error } = await sb.from('bookings').select('*, items(title)').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!b) { location.hash = '#/rentals'; return; }
+  const isReturn = kind === 'return';
+  const { data: pickup } = isReturn ? await sb.from('handovers').select('*').eq('booking_id', id).eq('kind', 'pickup').maybeSingle() : { data: null };
+  const pickupUrls = pickup?.photo_paths?.length ? await photoUrls('handover-photos', pickup.photo_paths) : [];
+  const files = [];
+  setView(`
+    <a class="link" href="#/rentals">← Rentals</a>
+    <div class="stack"><span class="meta">${esc(b.items?.title || '')}</span><h1>${isReturn ? 'Return check' : 'Pickup check'}</h1>
+    <p class="muted">${isReturn ? 'Check the item together with the renter. Tap Accepted only when everything is fine; this closes the rental.' : 'Check the item together before it leaves. Photos show the condition at pickup if there is a question later.'}</p></div>
+    ${isReturn && pickupUrls.length ? `<div class="card stack"><h3>Photos from pickup</h3><div class="previews">${pickupUrls.map((u) => `<div class="preview"><img src="${u}" alt="Pickup photo"></div>`).join('')}</div></div>` : ''}
+    <form id="ho" class="stack">
+      <div class="stack">${CHECKLIST.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}"><span>${esc(t)}</span></label>`).join('')}</div>
+      <div class="card">${photoPicker('hp', 'Photos of the item now (at least one)')}</div>
+      <label class="field">Notes<textarea id="notes" maxlength="500" placeholder="Anything to remember, for example a small scratch on the side."></textarea></label>
+      <button class="btn block" id="ok">${isReturn ? 'Accepted, close the rental' : 'Confirm pickup'}</button>
+    </form>`);
+  bindPhotoPicker('hp', files);
+  document.getElementById('ho').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!files.length) { toast('Add at least one photo of the item.', true); return; }
+    const checklist = Object.fromEntries(CHECKLIST.map(([k]) => [k, e.target.elements[k].checked]));
+    if (isReturn && !Object.values(checklist).every(Boolean)) {
+      toast('Tick every point before accepting. If something is wrong, add a note and talk to the renter first.', true);
+      return;
+    }
+    const btn = document.getElementById('ok');
+    busy(btn, true, 'Saving photos…');
+    try {
+      const photo_paths = await uploadPhotos('handover-photos', `${id}/${kind}`, files);
+      const { error: e1 } = await sb.from('handovers').insert({ booking_id: id, kind, checklist, photo_paths, notes: document.getElementById('notes').value.trim() || null, created_by: me.id });
+      if (e1) throw e1;
+      const { error: e2 } = await sb.from('bookings').update({ status: isReturn ? 'completed' : 'picked_up' }).eq('id', id);
+      if (e2) throw e2;
+      toast(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!');
+      location.hash = isReturn ? '#/review/' + id : '#/rentals';
+    } catch (err) { fail(err); busy(btn, false); }
+  });
+}
+
+// ---------- ratings ----------
+async function renderReview(id) {
+  const { data: b, error } = await sb.from('bookings').select('*, items(title), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!b) { location.hash = '#/rentals'; return; }
+  const iAmOwner = b.owner_id === me.id;
+  const otherName = iAmOwner ? b.renter?.display_name : b.owner?.display_name;
+  let rating = 0;
+  setView(`
+    <a class="link" href="#/rentals">← Rentals</a>
+    <h1>Rate ${esc(otherName || 'the other person')}</h1>
+    <p class="muted">${esc(b.items?.title || '')}</p>
+    <form id="rv" class="stack card">
+      <div class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="false" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+      <label class="field">Comment (optional)<textarea id="cm" maxlength="500"></textarea></label>
+      <button class="btn block" id="rs">Send rating</button>
+    </form>`);
+  document.querySelector('.stars').addEventListener('click', (e) => {
+    const n = Number(e.target.dataset?.n); if (!n) return;
+    rating = n;
+    document.querySelectorAll('.stars button').forEach((s) => s.setAttribute('aria-pressed', Number(s.dataset.n) <= n));
+  });
+  document.getElementById('rv').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!rating) { toast('Choose 1 to 5 stars.', true); return; }
+    const btn = document.getElementById('rs');
+    busy(btn, true);
+    const { error: err } = await sb.from('reviews').insert({ booking_id: id, reviewer_id: me.id, reviewee_id: iAmOwner ? b.renter_id : b.owner_id, rating, comment: document.getElementById('cm').value.trim() || null });
+    if (err) { fail(err); busy(btn, false); return; }
+    toast('Thanks for your rating.');
+    location.hash = '#/rentals';
+  });
+}
+
+// ---------- profile ----------
+async function renderMe() {
+  const [{ data: items, error }, { data: revs }] = await Promise.all([
+    sb.from('items').select('id,title,price_per_day,is_active').eq('owner_id', me.id).order('created_at', { ascending: false }),
+    sb.from('reviews').select('rating').eq('reviewee_id', me.id),
+  ]);
+  if (error) throw error;
+  const avg = revs?.length ? (revs.reduce((s, r) => s + r.rating, 0) / revs.length).toFixed(1) : null;
+  setView(`
+    <h1>${esc(profile?.display_name || 'Profile')}</h1>
+    <p class="muted">${esc(me.email)}${avg ? ` · ★ ${avg} from ${revs.length} rating${revs.length > 1 ? 's' : ''}` : ''}</p>
+    <form id="pf" class="card stack">
+      <label class="field">First name<input id="pn" maxlength="60" required value="${esc(profile?.display_name || '')}"></label>
+      <label class="field">Home district<select id="pd"><option value="">Not set</option>${DISTRICTS.map((d) => `<option${profile?.district === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+      <button class="btn secondary" id="ps">Save profile</button>
+    </form>
+    <section class="stack">
+      <h2>Your items</h2>
+      ${items.length ? items.map((i) => `<div class="card spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="row"><span class="meta">${eur(i.price_per_day)}/day</span><button class="link" data-toggle="${i.id}" data-active="${i.is_active}">${i.is_active ? 'Hide' : 'Show'}</button></span></div>`).join('') : '<p class="muted">You have not listed anything yet. <a href="#/new">List an item</a></p>'}
+    </section>
+    <button class="btn danger block" id="out">Sign out</button>`);
+  document.getElementById('pf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('ps');
+    busy(btn, true);
+    const { data, error: err } = await sb.from('profiles').update({ display_name: document.getElementById('pn').value.trim(), district: document.getElementById('pd').value || null }).eq('id', me.id).select().single();
+    busy(btn, false);
+    if (err) { fail(err); return; }
+    profile = data; toast('Profile saved.'); renderMe();
+  });
+  view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    const { error: err } = await sb.from('items').update({ is_active: b.dataset.active !== 'true' }).eq('id', b.dataset.toggle);
+    if (err) { fail(err); return; }
+    renderMe();
+  }));
+  document.getElementById('out').onclick = () => sb.auth.signOut();
+}
+
+// ---------- start ----------
+async function loadProfile() {
+  const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  profile = data;
+}
+async function start() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    setView('<div class="empty"><h3>Almost ready</h3><p class="muted">The app is not connected to its database yet. Add the Supabase URL and anon key to app/config.js.</p></div>');
+    return;
+  }
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const { data: { session } } = await sb.auth.getSession();
+  me = session?.user || null;
+  if (me) await loadProfile();
+  sb.auth.onAuthStateChange(async (_evt, s) => {
+    const was = me?.id;
+    me = s?.user || null;
+    if (me && me.id !== was) { await loadProfile(); location.hash = '#/'; router(); }
+    if (!me && was) { profile = null; location.hash = '#/login'; router(); }
+  });
+  window.addEventListener('hashchange', router);
+  router();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+start();
