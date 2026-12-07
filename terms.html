@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ShareShelf · Terms of use</title>
+<meta name="description" content="Rules for renting, payments, deposits and cancellations on ShareShelf.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Onest:wght@400..700&display=swap">
+<style>
+:root{
+  --bg:#FBFAFF; --surface:#FFFFFF; --ink:#160F33; --muted:#6E6890; --pine:#5B2EFF; --pine-soft:#E4DCFF; --sun:#FFD23F; --line:#160F33; --on-pine:#FFFFFF;
+  --display:'Bricolage Grotesque','Arial Black',Arial,sans-serif; --body:'Onest','Segoe UI',Arial,sans-serif;
+  color-scheme:light; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0E0A20;--surface:#1E1642;--ink:#F1EDFF;--muted:#B3ACD3;--pine:#9B85FF;--pine-soft:#2A2152;--line:#3B3360;--on-pine:#0E0A20;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E0A20;--surface:#1E1642;--ink:#F1EDFF;--muted:#B3ACD3;--pine:#9B85FF;--pine-soft:#2A2152;--line:#3B3360;--on-pine:#0E0A20;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid color-mix(in srgb, var(--line) 15%, transparent)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:14px}
+.logo{font-family:var(--display);font-weight:800;font-size:22px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px}
+.logo-mark{width:30px;height:30px;border-radius:8px;background:var(--pine);display:grid;place-items:center}
+.logo-mark span{display:block;width:16px;height:3px;background:var(--sun);box-shadow:0 -6px 0 var(--sun),0 6px 0 var(--sun)}
+.lang-switch{display:inline-flex;border:2px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);height:42px}
+.lang-switch button{all:unset;cursor:pointer;padding:0 12px;display:grid;place-items:center;font:700 14px var(--body);color:var(--muted)}
+.lang-switch button[aria-pressed="true"]{background:var(--pine);color:var(--on-pine)}
+.lang-switch button:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+main{padding-block:48px 72px}
+h1{font-family:var(--display);font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 8px;letter-spacing:-1px}
+h2{font-family:var(--display);font-size:22px;margin:32px 0 8px}
+p,li{color:var(--muted)}
+ul{padding-left:20px}
+a{color:var(--pine)}
+.updated{font-size:14px;color:var(--muted);margin:0 0 24px}
+.back{display:inline-block;margin-top:36px;font-weight:700}
+article[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="./"><span class="logo-mark" aria-hidden="true"><span></span></span>ShareShelf</a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="et" aria-pressed="false">ET</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+
+<article lang="en" data-lang="en">
+  <h1>Terms of use</h1>
+  <p class="updated">Last updated: December 2026 · Pilot version</p>
+  <h2>About ShareShelf</h2>
+  <p>ShareShelf (shareshelf.ee) is a pilot platform where people in Tallinn rent everyday items from each other. It is run by Aleksandr Gomžin, Tallinn, Estonia, as part of a student project. ShareShelf connects owners and renters and handles payments. ShareShelf does not own the items.</p>
+  <h2>How renting works</h2>
+  <ul>
+    <li>Owners list items worth up to €500 and set the daily price and the deposit.</li>
+    <li>A renter sends a booking request. The owner confirms or declines it.</li>
+    <li>During the pilot a rental lasts 1 to 5 days.</li>
+    <li>At pickup and at return both people check the item with the app and take photos.</li>
+  </ul>
+  <h2>Prices and payment</h2>
+  <ul>
+    <li>The renter pays the daily price times the number of days plus a ShareShelf service fee of 12.5% of the rent. The app shows the full amount before you pay.</li>
+    <li>You pay by card in the app on the pickup day. Payments are processed by Stripe. ShareShelf never sees your card details.</li>
+    <li>Prices are in euros. Joining and listing items is free.</li>
+  </ul>
+  <h2>Deposit</h2>
+  <ul>
+    <li>The deposit is only held (authorised) on your card when you pay. It is not charged.</li>
+    <li>The rent and the service fee are charged when the owner closes the rental after the return check. The rest of the hold is released at the same time. Your bank may take a few days to show the released amount.</li>
+    <li>If the item comes back damaged or incomplete, the owner may charge up to the deposit to cover it and must describe the damage in the return check. If you disagree, write to us within 7 days.</li>
+  </ul>
+  <h2>Cancellations and refunds</h2>
+  <ul>
+    <li>Before pickup the renter can cancel at any time in the app. The whole hold is released and nothing is charged.</li>
+    <li>If the owner declines a request, nothing is charged.</li>
+    <li>If the item does not work or is clearly not as described, tell the owner at pickup and do not confirm the pickup. If you find a problem later, write to us within 24 hours. We refund the rent and the service fee when the problem is confirmed.</li>
+    <li>Refunds go back to the card you paid with, usually within 5 to 10 days.</li>
+  </ul>
+  <h2>Responsibilities</h2>
+  <ul>
+    <li>Owners list only items they own, that are safe, clean and work as described.</li>
+    <li>Renters use items with care, do not lend them to others and return them on time and in the same condition.</li>
+    <li>Late returns: agree a new time with the owner in the chat. If an item is not returned, the owner may keep the deposit and we will help both sides.</li>
+    <li>Not allowed: weapons, drugs, alcohol, medicines, vehicles, items that need a licence, and anything illegal or dangerous.</li>
+  </ul>
+  <h2>Payouts to owners</h2>
+  <p>After a rental is closed, ShareShelf pays the rent (without the service fee) to the owner by bank transfer within 7 days.</p>
+  <h2>Contact and disputes</h2>
+  <p>Write to <b>hello@shareshelf.ee</b>. We reply within 2 working days and help both sides find a fair solution. Estonian law applies. Consumers can also turn to the Consumer Disputes Committee (<a href="https://www.ttja.ee" target="_blank" rel="noopener">ttja.ee</a>). How we handle personal data is described in our <a href="privacy.html">privacy notice</a>.</p>
+  <a class="back" href="./">← Back to ShareShelf</a>
+</article>
+
+<article lang="et" data-lang="et" hidden>
+  <h1>Kasutustingimused</h1>
+  <p class="updated">Viimati uuendatud: detsember 2026 · Pilootversioon</p>
+  <h2>ShareShelfist</h2>
+  <p>ShareShelf (shareshelf.ee) on pilootplatvorm, kus Tallinna inimesed rendivad üksteiselt igapäevaseid asju. Seda haldab Aleksandr Gomžin, Tallinn, Eesti, tudengiprojekti raames. ShareShelf viib kokku omanikud ja rentijad ning vahendab makseid. ShareShelf ei oma renditavaid asju.</p>
+  <h2>Kuidas rentimine käib</h2>
+  <ul>
+    <li>Omanikud lisavad kuni 500 € väärtusega asju ning määravad päevahinna ja tagatisraha.</li>
+    <li>Rentija saadab broneerimissoovi. Omanik kinnitab või lükkab selle tagasi.</li>
+    <li>Piloodi ajal kestab rent 1 kuni 5 päeva.</li>
+    <li>Üleandmisel ja tagastamisel kontrollivad mõlemad asja rakenduses ja teevad fotod.</li>
+  </ul>
+  <h2>Hinnad ja makse</h2>
+  <ul>
+    <li>Rentija maksab päevahinna korda päevade arvu ning ShareShelfi teenustasu 12,5% rendisummast. Rakendus näitab kogusummat enne maksmist.</li>
+    <li>Maksad kaardiga rakenduses üleandmise päeval. Makseid töötleb Stripe. ShareShelf ei näe sinu kaardiandmeid.</li>
+    <li>Hinnad on eurodes. Liitumine ja asjade lisamine on tasuta.</li>
+  </ul>
+  <h2>Tagatisraha</h2>
+  <ul>
+    <li>Maksmisel tagatisraha ainult broneeritakse (autoriseeritakse) sinu kaardil, seda ei võeta maha.</li>
+    <li>Rent ja teenustasu võetakse maha, kui omanik pärast tagastamise kontrolli rendi lõpetab. Samal ajal vabastatakse ülejäänud summa. Pangal võib vabastatud summa kuvamiseks kuluda mõni päev.</li>
+    <li>Kui asi tuleb tagasi kahjustatud või puudulikuna, võib omanik kahju katteks võtta kuni tagatisraha suuruse summa ja peab kahju tagastamise kontrollis kirjeldama. Kui sa ei ole nõus, kirjuta meile 7 päeva jooksul.</li>
+  </ul>
+  <h2>Tühistamine ja tagasimaksed</h2>
+  <ul>
+    <li>Enne üleandmist saab rentija broneeringu rakenduses igal ajal tühistada. Kogu broneeritud summa vabastatakse ja midagi ei võeta.</li>
+    <li>Kui omanik soovi tagasi lükkab, ei võeta midagi.</li>
+    <li>Kui asi ei tööta või ei vasta selgelt kirjeldusele, ütle seda üleandmisel omanikule ja ära kinnita üleandmist. Kui leiad probleemi hiljem, kirjuta meile 24 tunni jooksul. Probleemi kinnitamisel maksame rendi ja teenustasu tagasi.</li>
+    <li>Tagasimakse läheb kaardile, millega maksid, tavaliselt 5 kuni 10 päeva jooksul.</li>
+  </ul>
+  <h2>Vastutus</h2>
+  <ul>
+    <li>Omanikud lisavad ainult enda asju, mis on ohutud, puhtad ja töötavad nagu kirjeldatud.</li>
+    <li>Rentijad kasutavad asju hoolikalt, ei laena neid edasi ning tagastavad need õigel ajal ja samas seisukorras.</li>
+    <li>Hilinemine: lepi omanikuga vestluses kokku uus aeg. Kui asja ei tagastata, võib omanik tagatisraha endale jätta ja me aitame mõlemat poolt.</li>
+    <li>Keelatud: relvad, narkootikumid, alkohol, ravimid, sõidukid, litsentsi nõudvad asjad ning kõik ebaseaduslik või ohtlik.</li>
+  </ul>
+  <h2>Väljamaksed omanikele</h2>
+  <p>Pärast rendi lõpetamist maksab ShareShelf rendisumma (ilma teenustasuta) omanikule pangaülekandega 7 päeva jooksul.</p>
+  <h2>Kontakt ja vaidlused</h2>
+  <p>Kirjuta <b>hello@shareshelf.ee</b>. Vastame 2 tööpäeva jooksul ja aitame mõlemal poolel leida õiglase lahenduse. Kohaldatakse Eesti õigust. Tarbijad võivad pöörduda ka tarbijavaidluste komisjoni poole (<a href="https://www.ttja.ee" target="_blank" rel="noopener">ttja.ee</a>). Isikuandmete töötlemist kirjeldab meie <a href="privacy.html">privaatsusteade</a>.</p>
+  <a class="back" href="./">← Tagasi ShareShelfi</a>
+</article>
+
+<article lang="ru" data-lang="ru" hidden>
+  <h1>Условия использования</h1>
+  <p class="updated">Обновлено: декабрь 2026 · Пилотная версия</p>
+  <h2>О ShareShelf</h2>
+  <p>ShareShelf (shareshelf.ee) — пилотная платформа, где жители Таллинна берут друг у друга в аренду повседневные вещи. Её ведёт Александр Гомжин, Таллинн, Эстония, в рамках студенческого проекта. ShareShelf соединяет владельцев и арендаторов и проводит оплату. ShareShelf не владеет вещами.</p>
+  <h2>Как проходит аренда</h2>
+  <ul>
+    <li>Владельцы размещают вещи стоимостью до 500 € и сами назначают цену за день и залог.</li>
+    <li>Арендатор отправляет запрос на бронь. Владелец подтверждает или отклоняет его.</li>
+    <li>Во время пилота аренда длится от 1 до 5 дней.</li>
+    <li>При выдаче и возврате оба проверяют вещь в приложении и делают фото.</li>
+  </ul>
+  <h2>Цены и оплата</h2>
+  <ul>
+    <li>Арендатор платит цену за день, умноженную на число дней, и сервисный сбор ShareShelf — 12,5% от суммы аренды. Приложение показывает полную сумму до оплаты.</li>
+    <li>Оплата картой в приложении в день выдачи. Платежи обрабатывает Stripe. ShareShelf не видит данные карты.</li>
+    <li>Цены в евро. Регистрация и размещение вещей бесплатны.</li>
+  </ul>
+  <h2>Залог</h2>
+  <ul>
+    <li>При оплате залог только блокируется (авторизуется) на карте, но не списывается.</li>
+    <li>Аренда и сбор списываются, когда владелец закрывает аренду после проверки возврата. В тот же момент остаток блокировки снимается. Банку может понадобиться несколько дней, чтобы показать освобождённую сумму.</li>
+    <li>Если вещь вернули повреждённой или неполной, владелец может удержать сумму в пределах залога и должен описать повреждение в проверке возврата. Если вы не согласны, напишите нам в течение 7 дней.</li>
+  </ul>
+  <h2>Отмена и возврат денег</h2>
+  <ul>
+    <li>До выдачи арендатор может отменить бронь в приложении в любой момент. Вся блокировка снимается, ничего не списывается.</li>
+    <li>Если владелец отклонил запрос, ничего не списывается.</li>
+    <li>Если вещь не работает или явно не соответствует описанию, скажите об этом владельцу при выдаче и не подтверждайте выдачу. Если проблема обнаружилась позже, напишите нам в течение 24 часов. Если проблема подтвердится, мы вернём аренду и сервисный сбор.</li>
+    <li>Деньги возвращаются на карту, с которой платили, обычно за 5–10 дней.</li>
+  </ul>
+  <h2>Ответственность</h2>
+  <ul>
+    <li>Владельцы размещают только свои вещи: безопасные, чистые и рабочие, как в описании.</li>
+    <li>Арендаторы бережно пользуются вещами, не передают их другим и возвращают вовремя и в том же состоянии.</li>
+    <li>Опоздание с возвратом: договоритесь с владельцем о новом времени в чате. Если вещь не вернули, владелец может удержать залог, а мы поможем обеим сторонам.</li>
+    <li>Запрещено: оружие, наркотики, алкоголь, лекарства, транспортные средства, вещи, требующие лицензии, и всё незаконное или опасное.</li>
+  </ul>
+  <h2>Выплаты владельцам</h2>
+  <p>После закрытия аренды ShareShelf переводит владельцу сумму аренды (без сервисного сбора) банковским переводом в течение 7 дней.</p>
+  <h2>Контакты и споры</h2>
+  <p>Пишите на <b>hello@shareshelf.ee</b>. Мы отвечаем в течение 2 рабочих дней и помогаем сторонам найти справедливое решение. Применяется право Эстонии. Потребители также могут обратиться в Комиссию по потребительским спорам (<a href="https://www.ttja.ee" target="_blank" rel="noopener">ttja.ee</a>). Как мы обращаемся с персональными данными, описано в <a href="privacy.html">уведомлении о конфиденциальности</a>.</p>
+  <a class="back" href="./">← Вернуться на ShareShelf</a>
+</article>
+
+</main>
+<script>
+(function(){
+  var root = document.documentElement;
+  function get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+  var theme = get('ss-theme'); if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+  var langs = ['en', 'et', 'ru'];
+  function apply(lang){
+    document.querySelectorAll('article[data-lang]').forEach(function(a){ a.hidden = a.getAttribute('data-lang') !== lang; });
+    document.querySelectorAll('.lang-switch button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'); });
+    root.lang = lang;
+  }
+  document.querySelectorAll('.lang-switch button').forEach(function(b){ b.addEventListener('click', function(){ set('ss-lang', b.dataset.lang); apply(b.dataset.lang); }); });
+  var start = get('ss-lang');
+  if (langs.indexOf(start) < 0) { var n = (navigator.language || 'en').slice(0, 2).toLowerCase(); start = langs.indexOf(n) >= 0 ? n : 'en'; }
+  apply(start);
+})();
+</script>
+</body>
+</html>

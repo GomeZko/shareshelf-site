@@ -4,7 +4,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-08.1';
+const APP_VERSION = '2026-12-08.2';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -248,7 +248,7 @@ async function renderLogin() {
       <label class="field">Password<input id="pw" type="password" autocomplete="current-password" minlength="6" required><small>At least 6 characters.</small></label>
       <button class="btn block" id="go">Sign in</button>
     </form>
-    <p class="muted small center">ShareShelf pilot. Read our <a href="../privacy.html">privacy notice</a>.</p>`);
+    <p class="muted small center">ShareShelf pilot. Read our <a href="../terms.html">terms</a> and <a href="../privacy.html">privacy notice</a>.</p>`);
   let mode = 'in';
   const setMode = (m) => {
     mode = m;
@@ -375,7 +375,7 @@ async function renderItem(id) {
       <div class="total" id="sum"></div>
       <label class="field">Message to the owner<textarea id="msg" maxlength="500" placeholder="When would you like to pick it up? How can the owner reach you, for example Telegram @name?" required></textarea><small>The owner sees this after you send the request.</small></label>
       <button class="btn block" id="send">Send booking request</button>
-      <p class="muted small">Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.</p>
+      <p class="muted small">Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check. <a href="../terms.html" target="_blank">Terms</a></p>
     </form>`}`);
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
