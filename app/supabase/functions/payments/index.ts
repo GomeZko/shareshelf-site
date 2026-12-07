@@ -132,9 +132,10 @@ async function checkout(b: any, user: any, returnUrl: string) {
 
   // Reuse an open session instead of creating a second one.
   if (b.checkout_session_id) {
-    const old = await stripe('GET', `checkout/sessions/${b.checkout_session_id}`);
-    if (old.status === 'open' && old.url) return json({ url: old.url });
-    if (old.status === 'complete') { await syncFromSession(old.id); return json({ error: 'This booking is already paid.' }, 409); }
+    // A session from the other mode (test vs live) cannot be read with this key: start a new one.
+    const old = await stripe('GET', `checkout/sessions/${b.checkout_session_id}`).catch(() => null);
+    if (old?.status === 'open' && old.url) return json({ url: old.url });
+    if (old?.status === 'complete') { await syncFromSession(old.id); return json({ error: 'This booking is already paid.' }, 409); }
   }
   const title = b.items?.title ?? 'Item';
   const meta = { booking_id: b.id };
