@@ -24,6 +24,8 @@ const toastEl = document.getElementById('toast');
 let sb = null;
 let me = null;        // auth user
 let profile = null;   // public.profiles row
+let chatChannel = null, openChatId = null, inboxChannel = null;
+let unreadByBooking = {};
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,13 +141,15 @@ const routes = [
   [/^\/rentals$/, renderRentals],
   [/^\/handover\/([\w-]+)\/(pickup|return)$/, renderHandover],
   [/^\/review\/([\w-]+)$/, renderReview],
+  [/^\/chat\/([\w-]+)$/, renderChat],
   [/^\/me$/, renderMe],
 ];
 async function router() {
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
   if (!me && path !== '/login') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
-  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/rentals') || path.startsWith('/handover') || path.startsWith('/review') ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
+  const tab = path.startsWith('/new') ? 'new' : /^\/(rentals|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   for (const [re, fn] of routes) {
     const m = path.match(re);
@@ -169,6 +173,11 @@ async function renderLogin() {
       <button type="button" id="m-in" aria-pressed="true">Sign in</button>
       <button type="button" id="m-up" aria-pressed="false">Create account</button>
     </div>
+    <button type="button" class="btn secondary block google" id="google">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>
+      <span id="g-label">Continue with Google</span>
+    </button>
+    <p class="muted small center">or use your email</p>
     <form id="auth" class="stack card">
       <label class="field" id="name-wrap" hidden>Your first name<input id="name" autocomplete="given-name" maxlength="60"></label>
       <label class="field">Email<input id="email" type="email" autocomplete="email" required></label>
@@ -185,6 +194,18 @@ async function renderLogin() {
     document.getElementById('name').required = m === 'up';
     document.getElementById('pw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
     document.getElementById('go').textContent = m === 'in' ? 'Sign in' : 'Create account';
+  };
+  document.getElementById('google').onclick = async () => {
+    const btn = document.getElementById('google'), label = document.getElementById('g-label');
+    btn.disabled = true; label.textContent = 'Opening Google…';
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname },
+    });
+    if (error) {
+      btn.disabled = false; label.textContent = 'Continue with Google';
+      fail(/not enabled|Unsupported provider/i.test(error.message) ? { message: 'Google sign-in is not switched on yet. Please use email for now.' } : error);
+    }
   };
   document.getElementById('m-in').onclick = () => setMode('in');
   document.getElementById('m-up').onclick = () => setMode('up');
@@ -386,6 +407,7 @@ async function renderRentals() {
   view.querySelector('.segmented').addEventListener('click', (e) => {
     const t = e.target.dataset?.t; if (t && t !== rentalsTab) { rentalsTab = t; renderRentals(); }
   });
+  await refreshUnread();
   const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
   const { data, error } = await sb.from('bookings')
     .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
@@ -430,6 +452,8 @@ function bookingCard(b, urlOf, reviewed) {
     b.owner_note ? `<div class="note"><b>${owner ? 'You' : esc(b.owner?.display_name || 'Owner')} replied:</b>\n${esc(b.owner_note)}</div>` : '',
   ].join('');
   const hint = !owner && b.status === 'picked_up' ? '<p class="muted small">When you return the item, the owner checks it in the app and closes the rental.</p>' : '';
+  const n = unreadByBooking[b.id] || 0;
+  const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">Chat${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
   return `<article class="card booking">
     <div class="head">
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
@@ -440,7 +464,7 @@ function bookingCard(b, urlOf, reviewed) {
       </div>
     </div>
     <div><span class="status ${b.status}">${STATUS_TEXT[b.status]}</span></div>
-    ${notes}${hint}${actions}
+    ${notes}${hint}<div class="row">${chatBtn}${actions}</div>
   </article>`;
 }
 async function onBookingAction(e) {
@@ -536,6 +560,133 @@ async function renderReview(id) {
   });
 }
 
+
+// ---------- chat ----------
+async function refreshUnread() {
+  if (!me) return;
+  try { await countUnread(); } catch (err) { console.warn('Unread count unavailable', err); }
+}
+async function countUnread() {
+  const [{ data: msgs }, { data: reads }] = await Promise.all([
+    sb.from('messages').select('booking_id,created_at').neq('sender_id', me.id).order('created_at', { ascending: false }).limit(500),
+    sb.from('chat_reads').select('booking_id,last_read_at').eq('user_id', me.id),
+  ]);
+  const last = Object.fromEntries((reads || []).map((r) => [r.booking_id, r.last_read_at]));
+  unreadByBooking = {};
+  for (const m of msgs || []) {
+    if (m.booking_id === openChatId) continue;
+    if (!last[m.booking_id] || m.created_at > last[m.booking_id]) unreadByBooking[m.booking_id] = (unreadByBooking[m.booking_id] || 0) + 1;
+  }
+  const total = Object.values(unreadByBooking).reduce((a, b) => a + b, 0);
+  const link = tabs.querySelector('[data-tab="rentals"]');
+  let dot = link.querySelector('.tab-badge');
+  if (!dot) { dot = document.createElement('span'); dot.className = 'tab-badge'; link.appendChild(dot); }
+  dot.textContent = total > 9 ? '9+' : String(total);
+  dot.hidden = total === 0;
+}
+function watchInbox() {
+  if (inboxChannel) sb.removeChannel(inboxChannel);
+  inboxChannel = sb.channel('inbox-' + me.id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
+      if (p.new.sender_id !== me.id && p.new.booking_id !== openChatId) {
+        refreshUnread();
+        if (!location.hash.startsWith('#/chat/')) toast('New message in your rentals.');
+      }
+    })
+    .subscribe();
+}
+async function markRead(bookingId) {
+  await sb.from('chat_reads').upsert({ booking_id: bookingId, user_id: me.id, last_read_at: new Date().toISOString() });
+}
+function messageHtml(m, urls) {
+  const mine = m.sender_id === me.id;
+  const t = new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const img = m.photo_path && urls[m.photo_path] ? `<img src="${urls[m.photo_path]}" alt="Photo in chat">` : (m.photo_path ? '<span class="muted small">Photo</span>' : '');
+  return `<div class="msg ${mine ? 'mine' : ''}" data-id="${m.id}">${img}${m.body ? `<p>${esc(m.body)}</p>` : ''}<time>${t}</time></div>`;
+}
+async function renderChat(id) {
+  const { data: b, error } = await sb.from('bookings')
+    .select('*, items(title), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!b) { location.hash = '#/rentals'; return; }
+  if (chatChannel) { sb.removeChannel(chatChannel); chatChannel = null; }
+  openChatId = id;
+  const owner = b.owner_id === me.id;
+  const other = (owner ? b.renter?.display_name : b.owner?.display_name) || 'ShareShelf user';
+  const closed = ['declined', 'cancelled'].includes(b.status);
+  setView(`
+    <a class="link" href="#/rentals">← Rentals</a>
+    <div class="stack" style="gap:2px"><h1>${esc(other)}</h1><span class="meta">${esc(b.items?.title || '')} · ${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · <span class="status ${b.status}">${STATUS_TEXT[b.status]}</span></span></div>
+    <div class="chat" id="chat" aria-live="polite">
+      ${b.renter_message ? `<div class="msg ${owner ? '' : 'mine'}"><p>${esc(b.renter_message)}</p><time>Booking request</time></div>` : ''}
+      ${b.owner_note ? `<div class="msg ${owner ? 'mine' : ''}"><p>${esc(b.owner_note)}</p><time>Reply on confirmation</time></div>` : ''}
+      <p class="muted small center" id="chat-loading">Loading messages…</p>
+    </div>
+    ${closed ? '<p class="muted center">This booking is closed, so the chat is read-only.</p>' : `
+    <form id="composer" class="composer">
+      <label class="icon-btn" for="chat-photo" title="Send a photo" aria-label="Send a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label>
+      <input class="sr-only" id="chat-photo" type="file" accept="image/*">
+      <textarea id="chat-text" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message"></textarea>
+      <button class="btn" id="chat-send" aria-label="Send">Send</button>
+    </form>`}`);
+  const box = document.getElementById('chat');
+  const seen = new Set();
+  const scrollDown = () => window.scrollTo(0, document.body.scrollHeight);
+  const add = async (list) => {
+    const fresh = list.filter((m) => !seen.has(m.id));
+    if (!fresh.length) return;
+    fresh.forEach((m) => seen.add(m.id));
+    const paths = fresh.map((m) => m.photo_path).filter(Boolean);
+    const urls = {};
+    if (paths.length) (await photoUrls('handover-photos', paths)).forEach((u, i) => { urls[paths[i]] = u; });
+    box.insertAdjacentHTML('beforeend', fresh.map((m) => messageHtml(m, urls)).join(''));
+    scrollDown();
+  };
+  const { data: msgs, error: e2 } = await sb.from('messages').select('*').eq('booking_id', id).order('created_at');
+  document.getElementById('chat-loading')?.remove();
+  if (e2) throw e2;
+  if (!msgs.length) box.insertAdjacentHTML('beforeend', `<p class="muted small center" id="chat-empty">Agree on the time and place for the handover here.</p>`);
+  await add(msgs);
+  await markRead(id);
+  refreshUnread();
+  chatChannel = sb.channel('chat-' + id)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `booking_id=eq.${id}` }, async (p) => {
+      document.getElementById('chat-empty')?.remove();
+      await add([p.new]);
+      markRead(id);
+    })
+    .subscribe();
+  if (closed) return;
+  const text = document.getElementById('chat-text');
+  const send = async (body, photo_path = null) => {
+    const { data, error: e3 } = await sb.from('messages').insert({ booking_id: id, sender_id: me.id, body: body || null, photo_path }).select().single();
+    if (e3) throw e3;
+    document.getElementById('chat-empty')?.remove();
+    await add([data]);
+  };
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById('composer').requestSubmit(); }
+  });
+  document.getElementById('composer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = text.value.trim();
+    if (!body) return;
+    const btn = document.getElementById('chat-send');
+    btn.disabled = true;
+    try { await send(body); text.value = ''; } catch (err) { fail(err); } finally { btn.disabled = false; text.focus(); }
+  });
+  document.getElementById('chat-photo').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    toast('Sending photo…');
+    try {
+      const [path] = await uploadPhotos('handover-photos', `${id}/chat`, [await compress(f)]);
+      await send(null, path);
+    } catch (err) { fail(err); }
+  });
+}
+
 // ---------- profile ----------
 async function renderMe() {
   const [{ data: items, error }, { data: revs }] = await Promise.all([
@@ -584,15 +735,24 @@ async function start() {
     setView('<div class="empty"><h3>Almost ready</h3><p class="muted">The app is not connected to its database yet. Add the Supabase URL and anon key to app/config.js.</p></div>');
     return;
   }
-  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } });
   const { data: { session } } = await sb.auth.getSession();
   me = session?.user || null;
-  if (me) await loadProfile();
+  const q = new URLSearchParams(location.search);
+  if (q.has('code') || q.has('error')) {
+    if (q.get('error_description')) toast(q.get('error_description'), true);
+    history.replaceState(null, '', location.pathname + '#/');
+  }
+  if (me) { await loadProfile(); watchInbox(); refreshUnread(); }
   sb.auth.onAuthStateChange(async (_evt, s) => {
     const was = me?.id;
     me = s?.user || null;
-    if (me && me.id !== was) { await loadProfile(); location.hash = '#/'; router(); }
-    if (!me && was) { profile = null; location.hash = '#/login'; router(); }
+    if (me && me.id !== was) { await loadProfile(); watchInbox(); refreshUnread(); location.hash = '#/'; router(); }
+    if (!me && was) {
+      profile = null; unreadByBooking = {};
+      if (inboxChannel) { sb.removeChannel(inboxChannel); inboxChannel = null; }
+      location.hash = '#/login'; router();
+    }
   });
   window.addEventListener('hashchange', router);
   router();

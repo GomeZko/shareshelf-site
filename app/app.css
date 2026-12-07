@@ -115,3 +115,21 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size
 .hero-login{background:var(--brand);color:var(--on-brand);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:8px}
 .hero-login h1{color:var(--sun)}
 @media (prefers-color-scheme: dark){.hero-login{background:#2A2152;color:#F1EDFF}}
+
+/* chat */
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--coral);color:#fff;font-size:12px;font-weight:800}
+.tabs a{position:relative}
+.tab-badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--coral);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:40vh;padding-bottom:84px}
+.msg{max-width:80%;align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:9px 13px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:var(--brand);border-color:var(--brand);color:var(--on-brand);border-radius:18px 18px 6px 18px}
+.msg p{white-space:pre-wrap}
+.msg img{border-radius:12px;max-height:280px;object-fit:cover}
+.msg time{font-size:11px;opacity:.7;align-self:flex-end}
+.composer{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:8px;align-items:flex-end;padding:10px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:var(--bg);border-top:1px solid var(--line)}
+.composer textarea{flex:1;min-width:0;min-height:44px;max-height:140px;padding:11px 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--surface);font-size:16px;resize:none}
+.composer .btn{min-height:44px;padding:0 16px}
+.icon-btn{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;color:var(--brand)}
+.icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+@media (min-width:720px){.composer{left:50%;right:auto;width:720px;transform:translateX(-50%)}}
+.google{gap:10px;border-color:var(--line);color:var(--ink);background:var(--surface)}
