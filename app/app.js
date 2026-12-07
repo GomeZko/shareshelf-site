@@ -584,8 +584,9 @@ async function countUnread() {
   dot.textContent = total > 9 ? '9+' : String(total);
   dot.hidden = total === 0;
 }
-function watchInbox() {
+async function watchInbox() {
   if (inboxChannel) sb.removeChannel(inboxChannel);
+  await sb.realtime.setAuth();
   inboxChannel = sb.channel('inbox-' + me.id)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
       if (p.new.sender_id !== me.id && p.new.booking_id !== openChatId) {
@@ -650,6 +651,7 @@ async function renderChat(id) {
   await add(msgs);
   await markRead(id);
   refreshUnread();
+  await sb.realtime.setAuth();
   chatChannel = sb.channel('chat-' + id)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `booking_id=eq.${id}` }, async (p) => {
       document.getElementById('chat-empty')?.remove();
