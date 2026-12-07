@@ -9,6 +9,11 @@ const APP_VERSION = '2026-12-07.5';
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
 const MAX_PHOTOS = 5;
+const MAX_DAYS = 5;          // pilot: a card hold lasts about 5 days (see supabase/005_payments.sql)
+const FEE_RATE = 0.125;      // service fee paid by the renter, same as in the database
+const PAY_TEXT = {
+  authorized: 'Paid · deposit held on card', captured: 'Paid', released: 'Card hold released', failed: 'Payment problem',
+};
 const CHECKLIST = [
   ['works', 'The item works'],
   ['complete', 'All parts and accessories are there'],
@@ -142,6 +147,18 @@ function notify(type, id) {
     .catch((err) => console.warn('notify', err));
 }
 
+// Card payments go through the payments Edge Function (Stripe Checkout).
+async function pay(action, id, extra = {}) {
+  const { data, error } = await sb.functions.invoke('payments', { body: { action, id, ...extra } });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch { /* keep the generic message */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+const totalToPay = (b) => Number(b.total) + Number(b.service_fee) + Number(b.deposit);
+
 // Owner actions on a listing. Delete asks for a second tap instead of a dialog.
 async function removeItem(item, btn, after) {
   if (btn.dataset.armed !== '1') {
@@ -185,6 +202,7 @@ const routes = [
   [/^\/new$/, () => renderNew()],
   [/^\/edit\/([\w-]+)$/, (id) => renderNew(id)],
   [/^\/rentals$/, renderRentals],
+  [/^\/paid\/([\w-]+)$/, renderPaid],
   [/^\/handover\/([\w-]+)\/(pickup|return)$/, renderHandover],
   [/^\/review\/([\w-]+)$/, renderReview],
   [/^\/chat\/([\w-]+)$/, renderChat],
@@ -195,7 +213,7 @@ async function router() {
   if (!me && path !== '/login') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
-  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   for (const [re, fn] of routes) {
     const m = path.match(re);
@@ -357,7 +375,7 @@ async function renderItem(id) {
       <div class="total" id="sum"></div>
       <label class="field">Message to the owner<textarea id="msg" maxlength="500" placeholder="When would you like to pick it up? How can the owner reach you, for example Telegram @name?" required></textarea><small>The owner sees this after you send the request.</small></label>
       <button class="btn block" id="send">Send booking request</button>
-      <p class="muted small">Pilot: no money is charged in the app yet. You pay the owner and hand over the deposit as agreed, and both of you check the item with the app at pickup and return.</p>
+      <p class="muted small">Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.</p>
     </form>`}`);
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
@@ -369,10 +387,14 @@ async function renderItem(id) {
     if (to.value < from.value) to.value = from.value;
     to.min = from.value;
     const d = daysBetween(from.value, to.value);
-    document.getElementById('sum').innerHTML = d > 14
-      ? `<span style="color:var(--coral);font-weight:700">Bookings are limited to 14 days.</span>`
-      : `<div class="spread"><span>${d} day${d > 1 ? 's' : ''} × ${eur(it.price_per_day)}</span><b>${eur(d * it.price_per_day)}</b></div><div class="spread muted small"><span>Deposit, returned after the check</span><span>${eur(it.deposit)}</span></div>`;
-    document.getElementById('send').disabled = d > 14;
+    const rent = d * it.price_per_day, fee = Math.round(rent * FEE_RATE * 100) / 100;
+    document.getElementById('sum').innerHTML = d > MAX_DAYS
+      ? `<span style="color:var(--coral);font-weight:700">During the pilot, rentals are up to ${MAX_DAYS} days.</span>`
+      : `<div class="spread"><span>${d} day${d > 1 ? 's' : ''} × ${eur(it.price_per_day)}</span><span>${eur(rent)}</span></div>
+         <div class="spread muted small"><span>Service fee</span><span>${eur(fee)}</span></div>
+         <div class="spread"><span>You pay</span><b>${eur(rent + fee)}</b></div>
+         <div class="spread muted small"><span>Deposit, held on your card and released after the return check</span><span>${eur(it.deposit)}</span></div>`;
+    document.getElementById('send').disabled = d > MAX_DAYS;
   };
   from.onchange = sum; to.onchange = sum; sum();
   document.getElementById('book').addEventListener('submit', async (e) => {
@@ -516,14 +538,20 @@ function bookingCard(b, urlOf, reviewed) {
   const other = owner ? b.renter?.display_name : b.owner?.display_name;
   const img = urlOf[b.items?.photo_paths?.[0]];
   let actions = '';
+  const paid = b.payment_status === 'authorized';
+  const payOpen = b.start_date <= today();
   if (owner && b.status === 'requested') {
     actions = `<form class="stack" data-act="confirm" data-id="${b.id}">
       <label class="field">Reply to ${esc(other || 'the renter')}<textarea name="note" maxlength="500" required placeholder="Where and when to meet, and how to reach you."></textarea></label>
       <div class="row"><button class="btn">Confirm</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">Decline</button></div></form>`;
   } else if (!owner && (b.status === 'requested' || b.status === 'confirmed')) {
-    actions = `<div class="row">${b.status === 'confirmed' ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>` : ''}<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel request</button></div>`;
+    const step = b.status !== 'confirmed' ? ''
+      : paid ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>`
+      : payOpen ? `<button class="btn" data-act="pay" data-id="${b.id}">Pay ${eur(Number(b.total) + Number(b.service_fee))}</button>`
+      : '';
+    actions = `<div class="row">${step}<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel request</button></div>`;
   } else if (owner && b.status === 'confirmed') {
-    actions = `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>`;
+    actions = paid ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>` : '';
   } else if (owner && b.status === 'picked_up') {
     actions = `<a class="btn" href="#/handover/${b.id}/return">Return check</a>`;
   } else if (b.status === 'completed' && !reviewed.has(b.id)) {
@@ -533,7 +561,15 @@ function bookingCard(b, urlOf, reviewed) {
     b.renter_message ? `<div class="note"><b>${owner ? esc(b.renter?.display_name || 'Renter') : 'You'} wrote:</b>\n${esc(b.renter_message)}</div>` : '',
     b.owner_note ? `<div class="note"><b>${owner ? 'You' : esc(b.owner?.display_name || 'Owner')} replied:</b>\n${esc(b.owner_note)}</div>` : '',
   ].join('');
-  const hint = !owner && b.status === 'picked_up' ? '<p class="muted small">When you return the item, the owner checks it in the app and closes the rental.</p>' : '';
+  let hint = !owner && b.status === 'picked_up' ? '<p class="muted small">When you return the item, the owner checks it in the app and closes the rental. Then the rent is charged and the deposit hold is released.</p>' : '';
+  if (b.status === 'confirmed' && !paid) {
+    hint += !owner
+      ? `<p class="muted small">${payOpen ? `Pay by card before the pickup check. ${eur(b.deposit)} deposit is only held on your card.` : `Payment opens on the pickup day, ${fmtDate(b.start_date)}.`}</p>`
+      : `<p class="muted small">The pickup check opens when ${esc(other || 'the renter')} has paid in the app${payOpen ? '' : ` (from ${fmtDate(b.start_date)})`}.</p>`;
+  }
+  if (b.payment_status === 'captured') {
+    hint += `<p class="muted small">Charged ${eur(b.captured_amount)}${Number(b.damage_charge) ? `, including ${eur(b.damage_charge)} from the deposit for damage` : ''}. The rest of the hold was released.</p>`;
+  }
   const n = unreadByBooking[b.id] || 0;
   const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">Chat${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
   return `<article class="card booking">
@@ -541,11 +577,11 @@ function bookingCard(b, urlOf, reviewed) {
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
       <div class="stack" style="gap:2px;min-width:0">
         <b>${esc(b.items?.title || 'Item')}</b>
-        <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)} · deposit ${eur(b.deposit)}</span>
+        <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)}${owner ? '' : ` + ${eur(b.service_fee)} fee`} · deposit ${eur(b.deposit)}</span>
         <span class="meta">${owner ? 'Renter' : 'Owner'}: ${esc(other || 'ShareShelf user')}</span>
       </div>
     </div>
-    <div><span class="status ${b.status}">${STATUS_TEXT[b.status]}</span></div>
+    <div class="row"><span class="status ${b.status}">${STATUS_TEXT[b.status]}</span>${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${PAY_TEXT[b.payment_status]}</span>` : ''}</div>
     ${notes}${hint}<div class="row">${chatBtn}${actions}</div>
   </article>`;
 }
@@ -555,6 +591,14 @@ async function onBookingAction(e) {
   const act = el.dataset.act, id = el.dataset.id;
   if (e.type === 'click' && act === 'confirm') return; // the confirm form submits
   if (e.type === 'submit') e.preventDefault();
+  if (act === 'pay') {
+    busy(el, true, 'Opening payment…');
+    try {
+      const { url } = await pay('checkout', id, { return_url: location.origin + location.pathname });
+      location.href = url;
+    } catch (err) { fail(err); busy(el, false); }
+    return;
+  }
   const patch = act === 'confirm'
     ? { status: 'confirmed', owner_note: el.querySelector('textarea').value.trim() }
     : act === 'decline' ? { status: 'declined' } : act === 'cancel' ? { status: 'cancelled' } : null;
@@ -562,8 +606,24 @@ async function onBookingAction(e) {
   const { error } = await sb.from('bookings').update(patch).eq('id', id);
   if (error) { fail(error); return; }
   if (act !== 'cancel') notify('booking', id);
+  else pay('settle', id).catch((err) => console.warn('release hold', err));
   toast({ confirm: 'Booking confirmed.', decline: 'Request declined.', cancel: 'Request cancelled.' }[act]);
   renderRentals();
+}
+
+// Stripe sends the renter back here after paying. The webhook also records the payment;
+// this check makes the result visible right away.
+async function renderPaid(id) {
+  setView('<p class="muted center pad">Checking the payment…</p>');
+  let status = null;
+  for (let i = 0; i < 5 && status !== 'authorized' && status !== 'captured'; i++) {
+    try { status = (await pay('sync', id)).payment_status; } catch (err) { console.warn('sync', err); }
+    if (status !== 'authorized') await new Promise((r) => setTimeout(r, 1500));
+  }
+  if (status === 'authorized' || status === 'captured') toast('Payment done. The deposit is held on your card until the return check.');
+  else toast('We could not confirm the payment yet. Check Rentals in a minute.', true);
+  rentalsTab = 'renting';
+  location.replace('#/rentals');
 }
 
 // ---------- pickup and return checks ----------
@@ -584,6 +644,7 @@ async function renderHandover(id, kind) {
       <div class="stack">${CHECKLIST.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}"><span>${esc(t)}</span></label>`).join('')}</div>
       <div class="card">${photoPicker('hp', 'Photos of the item now (at least one)')}</div>
       <label class="field">Notes<textarea id="notes" maxlength="500" placeholder="Anything to remember, for example a small scratch on the side."></textarea></label>
+      ${isReturn && b.payment_status === 'authorized' && Number(b.deposit) > 0 ? `<label class="field">Charge for damage from the deposit (€)<input id="damage" type="number" min="0" max="${b.deposit}" step="0.01" value="0" inputmode="decimal"><small>Leave 0 if everything is fine. Up to ${eur(b.deposit)}. Agree on it with the renter and describe it in the notes.</small></label>` : ''}
       <button class="btn block" id="ok">${isReturn ? 'Accepted, close the rental' : 'Confirm pickup'}</button>
     </form>`);
   bindPhotoPicker('hp', files);
@@ -591,7 +652,10 @@ async function renderHandover(id, kind) {
     e.preventDefault();
     if (!files.length) { toast('Add at least one photo of the item.', true); return; }
     const checklist = Object.fromEntries(CHECKLIST.map(([k]) => [k, e.target.elements[k].checked]));
-    if (isReturn && !Object.values(checklist).every(Boolean)) {
+    const damage = Number(document.getElementById('damage')?.value || 0);
+    if (damage < 0 || damage > Number(b.deposit)) { toast(`The damage charge can be up to ${eur(b.deposit)}.`, true); return; }
+    if (damage > 0 && !document.getElementById('notes').value.trim()) { toast('Describe the damage in the notes.', true); return; }
+    if (isReturn && !damage && !Object.values(checklist).every(Boolean)) {
       toast('Tick every point before accepting. If something is wrong, add a note and talk to the renter first.', true);
       return;
     }
@@ -604,7 +668,13 @@ async function renderHandover(id, kind) {
       const { error: e2 } = await sb.from('bookings').update({ status: isReturn ? 'completed' : 'picked_up' }).eq('id', id);
       if (e2) throw e2;
       if (isReturn) notify('booking', id);
-      toast(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!');
+      if (isReturn && b.payment_status === 'authorized') {
+        busy(btn, true, 'Charging the card…');
+        try {
+          const r = await pay('settle', id, { damage });
+          toast(`Rental closed. ${eur(r.captured)} charged${r.released ? `, ${eur(r.released)} hold released` : ''}.`);
+        } catch (err) { fail(err); }
+      } else toast(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!');
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
   });

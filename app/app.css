@@ -137,3 +137,7 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size
 .danger-link{color:var(--coral)}
 .btn.armed,.link.armed{background:var(--coral);border-color:var(--coral);color:#fff}
 .link.armed{padding:2px 10px;border-radius:999px}
+.status.pay-authorized,.status.pay-captured{background:#D8F7EC;color:#0B5E44}
+.status.pay-released{background:var(--band);color:var(--muted)}
+.status.pay-failed{background:#FFE3E0;color:#9A2219}
+@media (prefers-color-scheme: dark){.status.pay-authorized,.status.pay-captured{background:#12392D;color:#7CE6BF}.status.pay-failed{background:#3A1E2A;color:#FF9C94}}
