@@ -4,7 +4,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-07.4';
+const APP_VERSION = '2026-12-07.5';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -142,12 +142,48 @@ function notify(type, id) {
     .catch((err) => console.warn('notify', err));
 }
 
+// Owner actions on a listing. Delete asks for a second tap instead of a dialog.
+async function removeItem(item, btn, after) {
+  if (btn.dataset.armed !== '1') {
+    const label = btn.textContent;
+    btn.dataset.armed = '1'; btn.textContent = 'Tap again to delete'; btn.classList.add('armed');
+    setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = label; btn.classList.remove('armed'); } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  const { error } = await sb.from('items').delete().eq('id', item.id);
+  if (!error) {
+    if (item.photo_paths?.length) await sb.storage.from('item-photos').remove(item.photo_paths);
+    toast('Listing deleted.');
+    return after();
+  }
+  if (/ITEM_HAS_ACTIVE_BOOKINGS/.test(error.message)) {
+    btn.disabled = false;
+    return fail({ message: 'This item has an active booking. Finish or decline it first, then delete the listing.' });
+  }
+  if (/ITEM_HAS_BOOKINGS/.test(error.message)) {
+    const { error: e2 } = await sb.from('items').update({ archived: true }).eq('id', item.id);
+    if (e2) { btn.disabled = false; return fail(/ACTIVE/.test(e2.message) ? { message: 'This item has an active booking. Finish or decline it first.' } : e2); }
+    toast('Removed from the catalogue. Past rentals, chats and ratings are kept.');
+    return after();
+  }
+  btn.disabled = false;
+  fail(error);
+}
+async function toggleItem(item, after) {
+  const { error } = await sb.from('items').update({ is_active: !item.is_active }).eq('id', item.id);
+  if (error) { fail(error); return; }
+  toast(item.is_active ? 'Hidden from the catalogue. You can show it again any time.' : 'Your item is back in the catalogue.');
+  after();
+}
+
 // ---------- routing ----------
 const routes = [
   [/^\/$/, renderHome],
   [/^\/login$/, renderLogin],
   [/^\/item\/([\w-]+)$/, renderItem],
-  [/^\/new$/, renderNew],
+  [/^\/new$/, () => renderNew()],
+  [/^\/edit\/([\w-]+)$/, (id) => renderNew(id)],
   [/^\/rentals$/, renderRentals],
   [/^\/handover\/([\w-]+)\/(pickup|return)$/, renderHandover],
   [/^\/review\/([\w-]+)$/, renderReview],
@@ -159,7 +195,7 @@ async function router() {
   if (!me && path !== '/login') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
-  const tab = path.startsWith('/new') ? 'new' : /^\/(rentals|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   for (const [re, fn] of routes) {
     const m = path.match(re);
@@ -308,7 +344,10 @@ async function renderItem(id) {
       <div class="fact"><b>${eur(it.deposit)}</b><span>deposit</span></div>
       <div class="fact"><b>${eur(it.item_value)}</b><span>item value</span></div>
     </div>
-    ${mine ? `<div class="card stack"><p>This is your item.</p><a class="btn secondary" href="#/me">Manage your items</a></div>` : `
+    ${mine ? `<div class="card stack">
+      <p>${it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.'}</p>
+      ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">Edit listing</a><button class="btn secondary" id="own-toggle">${it.is_active ? 'Hide' : 'Show again'}</button><button class="btn danger" id="own-delete">Delete</button></div>`}
+    </div>` : `
     <form id="book" class="card stack">
       <h2>Book it</h2>
       <div class="grid2">
@@ -320,7 +359,11 @@ async function renderItem(id) {
       <button class="btn block" id="send">Send booking request</button>
       <p class="muted small">Pilot: no money is charged in the app yet. You pay the owner and hand over the deposit as agreed, and both of you check the item with the app at pickup and return.</p>
     </form>`}`);
-  if (mine) return;
+  if (mine) {
+    document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
+    document.getElementById('own-delete')?.addEventListener('click', (e) => removeItem(it, e.currentTarget, () => { location.hash = '#/me'; }));
+    return;
+  }
   const from = document.getElementById('from'), to = document.getElementById('to');
   const sum = () => {
     if (to.value < from.value) to.value = from.value;
@@ -350,12 +393,20 @@ async function renderItem(id) {
 }
 
 // ---------- list an item ----------
-async function renderNew() {
+async function renderNew(editId = null) {
   const files = [];
+  let it = null, keep = [];
+  if (editId) {
+    const { data, error } = await sb.from('items').select('*').eq('id', editId).maybeSingle();
+    if (error) throw error;
+    if (!data || data.owner_id !== me.id || data.archived) { location.hash = '#/me'; return; }
+    it = data; keep = [...it.photo_paths];
+  }
   setView(`
-    <h1>List an item</h1>
+    ${it ? `<a class="link" href="#/item/${it.id}">← Back to the listing</a>` : ''}
+    <h1>${it ? 'Edit listing' : 'List an item'}</h1>
     <form id="new" class="stack">
-      <div class="card">${photoPicker('ph', 'Photos')}</div>
+      <div class="card stack">${it ? '<div class="previews" id="keep-previews"></div>' : ''}${photoPicker('ph', it ? 'Add more photos' : 'Photos')}</div>
       <div class="card stack">
         <label class="field">Title<input id="title" maxlength="80" required placeholder="e.g. Cordless drill with bits"></label>
         <div class="grid2">
@@ -372,24 +423,37 @@ async function renderNew() {
         <label class="field">Item value (€)<input id="val" type="number" inputmode="decimal" min="1" max="500" step="1" required><small>During the pilot, items are capped at €500.</small></label>
         <p class="muted small" id="tip">Tip: a deposit of about 20–30% of the item's value is common.</p>
       </div>
-      <button class="btn block" id="save">Publish listing</button>
+      <button class="btn block" id="save">${it ? 'Save changes' : 'Publish listing'}</button>
     </form>`);
   bindPhotoPicker('ph', files);
+  if (it) {
+    const f = (id, v) => { document.getElementById(id).value = v ?? ''; };
+    f('title', it.title); f('cat', it.category); f('dist', it.district); f('desc', it.description);
+    f('price', it.price_per_day); f('dep', it.deposit); f('val', it.item_value);
+    const box = document.getElementById('keep-previews');
+    const drawKeep = async () => {
+      const urls = keep.length ? await photoUrls('item-photos', keep) : [];
+      box.innerHTML = keep.map((p, i) => `<div class="preview"><img src="${urls[i] || ''}" alt="Photo ${i + 1}"><button type="button" data-keep="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
+    };
+    box.addEventListener('click', (e) => { const i = e.target.dataset?.keep; if (i !== undefined) { keep.splice(Number(i), 1); drawKeep(); } });
+    drawKeep();
+  }
   document.getElementById('val').addEventListener('input', (e) => {
     const v = Number(e.target.value);
     document.getElementById('tip').textContent = v > 500 ? 'Pilot items are capped at €500.' : v ? `Suggested deposit: about ${eur(Math.round(v * 0.25))}.` : "Tip: a deposit of about 20–30% of the item's value is common.";
   });
   document.getElementById('new').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!files.length) { toast('Add at least one photo so renters can see the item.', true); return; }
+    if (!files.length && !keep.length) { toast('Add at least one photo so renters can see the item.', true); return; }
+    if (files.length + keep.length > MAX_PHOTOS) { toast(`A listing can have up to ${MAX_PHOTOS} photos. Remove some first.`, true); return; }
     const btn = document.getElementById('save');
-    busy(btn, true, 'Uploading photos…');
+    busy(btn, true, files.length ? 'Uploading photos…' : 'Saving…');
     try {
-      const id = crypto.randomUUID();
-      const photo_paths = await uploadPhotos('item-photos', `${me.id}/${id}`, files);
-      busy(btn, true, 'Publishing…');
-      const { error } = await sb.from('items').insert({
-        id, owner_id: me.id, photo_paths,
+      const id = it ? it.id : crypto.randomUUID();
+      const added = files.length ? await uploadPhotos('item-photos', `${me.id}/${id}`, files) : [];
+      busy(btn, true, it ? 'Saving…' : 'Publishing…');
+      const fields = {
+        photo_paths: keep.concat(added),
         title: document.getElementById('title').value.trim(),
         category: document.getElementById('cat').value,
         district: document.getElementById('dist').value,
@@ -397,9 +461,16 @@ async function renderNew() {
         price_per_day: Number(document.getElementById('price').value),
         deposit: Number(document.getElementById('dep').value),
         item_value: Number(document.getElementById('val').value),
-      });
+      };
+      const { error } = it
+        ? await sb.from('items').update(fields).eq('id', id)
+        : await sb.from('items').insert({ id, owner_id: me.id, ...fields });
       if (error) throw error;
-      toast('Your item is live.');
+      if (it) {
+        const dropped = it.photo_paths.filter((p) => !keep.includes(p));
+        if (dropped.length) await sb.storage.from('item-photos').remove(dropped);
+      }
+      toast(it ? 'Changes saved. Existing bookings keep their price.' : 'Your item is live.');
       location.hash = '#/item/' + id;
     } catch (err) { fail(err); busy(btn, false); }
   });
@@ -706,7 +777,7 @@ async function renderChat(id) {
 // ---------- profile ----------
 async function renderMe() {
   const [{ data: items, error }, { data: revs }] = await Promise.all([
-    sb.from('items').select('id,title,price_per_day,is_active').eq('owner_id', me.id).order('created_at', { ascending: false }),
+    sb.from('items').select('id,title,price_per_day,is_active,photo_paths').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
   ]);
   if (error) throw error;
@@ -722,7 +793,10 @@ async function renderMe() {
     </form>
     <section class="stack">
       <h2>Your items</h2>
-      ${items.length ? items.map((i) => `<div class="card spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="row"><span class="meta">${eur(i.price_per_day)}/day</span><button class="link" data-toggle="${i.id}" data-active="${i.is_active}">${i.is_active ? 'Hide' : 'Show'}</button></span></div>`).join('') : '<p class="muted">You have not listed anything yet. <a href="#/new">List an item</a></p>'}
+      ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
+        <div class="spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="meta">${eur(i.price_per_day)}/day${i.is_active ? '' : ' · hidden'}</span></div>
+        <div class="row small"><a class="link" href="#/edit/${i.id}">Edit</a><button class="link" data-toggle="${i.id}">${i.is_active ? 'Hide' : 'Show again'}</button><button class="link danger-link" data-del="${i.id}">Delete</button></div>
+      </div>`).join('') : '<p class="muted">You have not listed anything yet. <a href="#/new">List an item</a></p>'}
     </section>
     <button class="btn danger block" id="out">Sign out</button>`);
   document.getElementById('pf').addEventListener('submit', async (e) => {
@@ -734,11 +808,9 @@ async function renderMe() {
     if (err) { fail(err); return; }
     profile = data; toast('Profile saved.'); renderMe();
   });
-  view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
-    const { error: err } = await sb.from('items').update({ is_active: b.dataset.active !== 'true' }).eq('id', b.dataset.toggle);
-    if (err) { fail(err); return; }
-    renderMe();
-  }));
+  const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+  view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
+  view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => removeItem(byId[b.dataset.del], b, renderMe)));
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }
 
