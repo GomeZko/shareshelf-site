@@ -132,6 +132,13 @@ async function uploadPhotos(bucket, prefix, files) {
   return paths;
 }
 
+// Email notification: ask the notify Edge Function to email the other person. Never blocks the app.
+function notify(type, id) {
+  sb.functions.invoke('notify', { body: { type, id } })
+    .then(({ data, error }) => { if (error) console.warn('notify', error); else console.debug('notify', data); })
+    .catch((err) => console.warn('notify', err));
+}
+
 // ---------- routing ----------
 const routes = [
   [/^\/$/, renderHome],
@@ -327,11 +334,12 @@ async function renderItem(id) {
     const btn = document.getElementById('send');
     busy(btn, true, 'Sending…');
     try {
-      const { error: err } = await sb.from('bookings').insert({
+      const { data: created, error: err } = await sb.from('bookings').insert({
         item_id: it.id, renter_id: me.id, start_date: from.value, end_date: to.value,
         renter_message: document.getElementById('msg').value.trim(),
-      });
+      }).select('id').single();
       if (err) throw err;
+      notify('booking', created.id);
       toast('Request sent. The owner will confirm it.');
       location.hash = '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
@@ -479,6 +487,7 @@ async function onBookingAction(e) {
   if (!patch) return;
   const { error } = await sb.from('bookings').update(patch).eq('id', id);
   if (error) { fail(error); return; }
+  if (act !== 'cancel') notify('booking', id);
   toast({ confirm: 'Booking confirmed.', decline: 'Request declined.', cancel: 'Request cancelled.' }[act]);
   renderRentals();
 }
@@ -520,6 +529,7 @@ async function renderHandover(id, kind) {
       if (e1) throw e1;
       const { error: e2 } = await sb.from('bookings').update({ status: isReturn ? 'completed' : 'picked_up' }).eq('id', id);
       if (e2) throw e2;
+      if (isReturn) notify('booking', id);
       toast(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!');
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
@@ -664,6 +674,7 @@ async function renderChat(id) {
   const send = async (body, photo_path = null) => {
     const { data, error: e3 } = await sb.from('messages').insert({ booking_id: id, sender_id: me.id, body: body || null, photo_path }).select().single();
     if (e3) throw e3;
+    notify('message', data.id);
     document.getElementById('chat-empty')?.remove();
     await add([data]);
   };
@@ -702,6 +713,7 @@ async function renderMe() {
     <p class="muted">${esc(me.email)}${avg ? ` · ★ ${avg} from ${revs.length} rating${revs.length > 1 ? 's' : ''}` : ''}</p>
     <form id="pf" class="card stack">
       <label class="field">First name<input id="pn" maxlength="60" required value="${esc(profile?.display_name || '')}"></label>
+      <label class="check"><input type="checkbox" id="pe"${profile?.email_notifications === false ? '' : ' checked'}><span>Email me about booking requests, confirmations and new messages</span></label>
       <label class="field">Home district<select id="pd"><option value="">Not set</option>${DISTRICTS.map((d) => `<option${profile?.district === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
       <button class="btn secondary" id="ps">Save profile</button>
     </form>
@@ -714,7 +726,7 @@ async function renderMe() {
     e.preventDefault();
     const btn = document.getElementById('ps');
     busy(btn, true);
-    const { data, error: err } = await sb.from('profiles').update({ display_name: document.getElementById('pn').value.trim(), district: document.getElementById('pd').value || null }).eq('id', me.id).select().single();
+    const { data, error: err } = await sb.from('profiles').update({ display_name: document.getElementById('pn').value.trim(), district: document.getElementById('pd').value || null, email_notifications: document.getElementById('pe').checked }).eq('id', me.id).select().single();
     busy(btn, false);
     if (err) { fail(err); return; }
     profile = data; toast('Profile saved.'); renderMe();
