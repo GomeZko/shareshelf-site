@@ -2,9 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { t, getLang, setLang, locale } from './i18n.js?v=11';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-08.2';
+const APP_VERSION = '2026-12-08.3';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -40,7 +41,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
-const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 
 function toast(msg, isError = false) {
   toastEl.textContent = msg;
@@ -51,7 +52,7 @@ function toast(msg, isError = false) {
 }
 function fail(err, fallback = 'Something went wrong. Please try again.') {
   console.error(err);
-  toast(err?.message || fallback, true);
+  toast(t(err?.message || fallback), true);
 }
 function setView(html) {
   view.innerHTML = html;
@@ -60,7 +61,7 @@ function setView(html) {
 }
 function busy(btn, on, text) {
   if (!btn) return;
-  if (on) { btn.dataset.label = btn.textContent; btn.textContent = text || 'Please wait…'; btn.disabled = true; }
+  if (on) { btn.dataset.label = btn.textContent; btn.textContent = text || t('Please wait…'); btn.disabled = true; }
   else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
 }
 
@@ -98,23 +99,23 @@ function photoPicker(id, label) {
     <div class="stack">
       <span class="small" style="font-weight:600">${esc(label)}</span>
       <div class="photo-pick">
-        <label class="btn secondary" for="${id}-cam">Take photo</label>
+        <label class="btn secondary" for="${id}-cam">${t('Take photo')}</label>
         <input class="sr-only" id="${id}-cam" type="file" accept="image/*" capture="environment">
-        <label class="btn secondary" for="${id}-files">Choose files</label>
+        <label class="btn secondary" for="${id}-files">${t('Choose files')}</label>
         <input class="sr-only" id="${id}-files" type="file" accept="image/*" multiple>
       </div>
       <div class="previews" id="${id}-previews"></div>
-      <small class="muted" id="${id}-hint">Up to ${MAX_PHOTOS} photos.</small>
+      <small class="muted" id="${id}-hint">${t('Up to {n} photos.', { n: MAX_PHOTOS })}</small>
     </div>`;
 }
 function bindPhotoPicker(id, files) {
   const box = document.getElementById(id + '-previews');
   const render = () => {
-    box.innerHTML = files.map((f, i) => `<div class="preview"><img src="${URL.createObjectURL(f)}" alt="Photo ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
+    box.innerHTML = files.map((f, i) => `<div class="preview"><img src="${URL.createObjectURL(f)}" alt="${t('Photo {n}', { n: i + 1 })}"><button type="button" data-rm="${i}" aria-label="${t('Remove photo {n}', { n: i + 1 })}">×</button></div>`).join('');
   };
   const add = async (list) => {
     for (const f of list) {
-      if (files.length >= MAX_PHOTOS) { toast(`You can add up to ${MAX_PHOTOS} photos.`, true); break; }
+      if (files.length >= MAX_PHOTOS) { toast(t('You can add up to {n} photos.', { n: MAX_PHOTOS }), true); break; }
       if (!f.type.startsWith('image/')) continue;
       files.push(await compress(f));
     }
@@ -163,7 +164,7 @@ const totalToPay = (b) => Number(b.total) + Number(b.service_fee) + Number(b.dep
 async function removeItem(item, btn, after) {
   if (btn.dataset.armed !== '1') {
     const label = btn.textContent;
-    btn.dataset.armed = '1'; btn.textContent = 'Tap again to delete'; btn.classList.add('armed');
+    btn.dataset.armed = '1'; btn.textContent = t('Tap again to delete'); btn.classList.add('armed');
     setTimeout(() => { if (btn.isConnected && btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = label; btn.classList.remove('armed'); } }, 4000);
     return;
   }
@@ -171,7 +172,7 @@ async function removeItem(item, btn, after) {
   const { error } = await sb.from('items').delete().eq('id', item.id);
   if (!error) {
     if (item.photo_paths?.length) await sb.storage.from('item-photos').remove(item.photo_paths);
-    toast('Listing deleted.');
+    toast(t('Listing deleted.'));
     return after();
   }
   if (/ITEM_HAS_ACTIVE_BOOKINGS/.test(error.message)) {
@@ -181,7 +182,7 @@ async function removeItem(item, btn, after) {
   if (/ITEM_HAS_BOOKINGS/.test(error.message)) {
     const { error: e2 } = await sb.from('items').update({ archived: true }).eq('id', item.id);
     if (e2) { btn.disabled = false; return fail(/ACTIVE/.test(e2.message) ? { message: 'This item has an active booking. Finish or decline it first.' } : e2); }
-    toast('Removed from the catalogue. Past rentals, chats and ratings are kept.');
+    toast(t('Removed from the catalogue. Past rentals, chats and ratings are kept.'));
     return after();
   }
   btn.disabled = false;
@@ -190,7 +191,7 @@ async function removeItem(item, btn, after) {
 async function toggleItem(item, after) {
   const { error } = await sb.from('items').update({ is_active: !item.is_active }).eq('id', item.id);
   if (error) { fail(error); return; }
-  toast(item.is_active ? 'Hidden from the catalogue. You can show it again any time.' : 'Your item is back in the catalogue.');
+  toast(t(item.is_active ? 'Hidden from the catalogue. You can show it again any time.' : 'Your item is back in the catalogue.'));
   after();
 }
 
@@ -230,25 +231,25 @@ async function renderLogin() {
   if (me) { location.hash = '#/'; return; }
   setView(`
     <section class="hero-login">
-      <h1>Rent it. Use it. Return it.</h1>
-      <p>Borrow everyday things from people nearby in Tallinn, or earn from gear you rarely use.</p>
+      <h1>${t('Rent it. Use it. Return it.')}</h1>
+      <p>${t('Borrow everyday things from people nearby in Tallinn, or earn from gear you rarely use.')}</p>
     </section>
     <div class="segmented" role="group" aria-label="Account">
-      <button type="button" id="m-in" aria-pressed="true">Sign in</button>
-      <button type="button" id="m-up" aria-pressed="false">Create account</button>
+      <button type="button" id="m-in" aria-pressed="true">${t('Sign in')}</button>
+      <button type="button" id="m-up" aria-pressed="false">${t('Create account')}</button>
     </div>
     <button type="button" class="btn secondary block google" id="google">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.9l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>
-      <span id="g-label">Continue with Google</span>
+      <span id="g-label">${t('Continue with Google')}</span>
     </button>
-    <p class="muted small center">or use your email</p>
+    <p class="muted small center">${t('or use your email')}</p>
     <form id="auth" class="stack card">
-      <label class="field" id="name-wrap" hidden>Your first name<input id="name" autocomplete="given-name" maxlength="60"></label>
-      <label class="field">Email<input id="email" type="email" autocomplete="email" required></label>
-      <label class="field">Password<input id="pw" type="password" autocomplete="current-password" minlength="6" required><small>At least 6 characters.</small></label>
-      <button class="btn block" id="go">Sign in</button>
+      <label class="field" id="name-wrap" hidden>${t('Your first name')}<input id="name" autocomplete="given-name" maxlength="60"></label>
+      <label class="field">${t('Email')}<input id="email" type="email" autocomplete="email" required></label>
+      <label class="field">${t('Password')}<input id="pw" type="password" autocomplete="current-password" minlength="6" required><small>${t('At least 6 characters.')}</small></label>
+      <button class="btn block" id="go">${t('Sign in')}</button>
     </form>
-    <p class="muted small center">ShareShelf pilot. Read our <a href="../terms.html">terms</a> and <a href="../privacy.html">privacy notice</a>.</p>`);
+    <p class="muted small center">${t('ShareShelf pilot. Read our <a href="../terms.html">terms</a> and <a href="../privacy.html">privacy notice</a>.')}</p>`);
   let mode = 'in';
   const setMode = (m) => {
     mode = m;
@@ -257,17 +258,17 @@ async function renderLogin() {
     document.getElementById('name-wrap').hidden = m === 'in';
     document.getElementById('name').required = m === 'up';
     document.getElementById('pw').autocomplete = m === 'in' ? 'current-password' : 'new-password';
-    document.getElementById('go').textContent = m === 'in' ? 'Sign in' : 'Create account';
+    document.getElementById('go').textContent = t(m === 'in' ? 'Sign in' : 'Create account');
   };
   document.getElementById('google').onclick = async () => {
     const btn = document.getElementById('google'), label = document.getElementById('g-label');
-    btn.disabled = true; label.textContent = 'Opening Google…';
+    btn.disabled = true; label.textContent = t('Opening Google…');
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: location.origin + location.pathname },
     });
     if (error) {
-      btn.disabled = false; label.textContent = 'Continue with Google';
+      btn.disabled = false; label.textContent = t('Continue with Google');
       fail(/not enabled|Unsupported provider/i.test(error.message) ? { message: 'Google sign-in is not switched on yet. Please use email for now.' } : error);
     }
   };
@@ -284,7 +285,7 @@ async function renderLogin() {
         const display_name = document.getElementById('name').value.trim();
         const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name } } });
         if (error) throw error;
-        if (!data.session) { toast('Account created. Check your email to confirm, then sign in.'); setMode('in'); return; }
+        if (!data.session) { toast(t('Account created. Check your email to confirm, then sign in.')); setMode('in'); return; }
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -298,11 +299,11 @@ let homeFilter = { q: '', cat: 'All' };
 async function renderHome() {
   setView(`
     <div class="stack">
-      <h1>What do you need?</h1>
-      <div class="search"><input id="q" type="search" placeholder="Search drills, tents, cameras…" aria-label="Search" value="${esc(homeFilter.q)}"></div>
-      <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(c)}</button>`).join('')}</div>
+      <h1>${t('What do you need?')}</h1>
+      <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
+      <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
     </div>
-    <div id="list" class="items"><p class="muted">Loading items…</p></div>`);
+    <div id="list" class="items"><p class="muted">${t('Loading items…')}</p></div>`);
   const { data, error } = await sb.from('items')
     .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name)')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
@@ -315,14 +316,15 @@ async function renderHome() {
     const list = data.filter((i) => (homeFilter.cat === 'All' || i.category === homeFilter.cat) &&
       (!q || (i.title + ' ' + i.category + ' ' + i.district).toLowerCase().includes(q)));
     const el = document.getElementById('list');
+    if (!el) return;
     if (!list.length) {
-      el.outerHTML = `<div id="list" class="empty"><h3>${data.length ? 'Nothing matches yet' : 'No items listed yet'}</h3><p class="muted">Be the first to list something people nearby could use.</p><a class="btn" href="#/new">List an item</a></div>`;
+      el.outerHTML = `<div id="list" class="empty"><h3>${t(data.length ? 'Nothing matches yet' : 'No items listed yet')}</h3><p class="muted">${t('Be the first to list something people nearby could use.')}</p><a class="btn" href="#/new">${t('List an item')}</a></div>`;
       return;
     }
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
       <a class="item-card" href="#/item/${i.id}">
-        <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(i.category)}</div>
-        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${eur(i.price_per_day)} / day</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · yours' : ''}</span></div>
+        <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(t(i.category))}</div>
+        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : ''}</span></div>
       </a>`).join('')}</div>`;
   };
   draw();
@@ -337,10 +339,10 @@ async function renderHome() {
 
 // ---------- item page and booking ----------
 async function renderItem(id) {
-  setView('<p class="muted center pad">Loading…</p>');
+  setView(`<p class="muted center pad">${t('Loading…')}</p>`);
   const { data: it, error } = await sb.from('items').select('*, profiles(display_name)').eq('id', id).maybeSingle();
   if (error) throw error;
-  if (!it) { setView('<div class="empty"><h3>This item is no longer available</h3><a class="btn" href="#/">Back to explore</a></div>'); return; }
+  if (!it) { setView(`<div class="empty"><h3>${t('This item is no longer available')}</h3><a class="btn" href="#/">${t('Back to explore')}</a></div>`); return; }
   const [urls, rev] = await Promise.all([
     it.photo_paths.length ? photoUrls('item-photos', it.photo_paths) : [],
     sb.from('reviews').select('rating').eq('reviewee_id', it.owner_id),
@@ -349,33 +351,33 @@ async function renderItem(id) {
   const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
   const mine = it.owner_id === me.id;
   setView(`
-    <a class="link" href="#/">← Back</a>
-    ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(it.category)}</div>`}
+    <a class="link" href="#/">${t('← Back')}</a>
+    ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(t(it.category))}</div>`}
     <div class="stack">
-      <span class="meta">${esc(it.category)} · ${esc(it.district)}</span>
+      <span class="meta">${esc(t(it.category))} · ${esc(it.district)}</span>
       <h1>${esc(it.title)}</h1>
-      <p class="muted">Owner: ${esc(it.profiles?.display_name || 'ShareShelf user')}${avg ? ` · ★ ${avg} (${ratings.length})` : ' · no ratings yet'}</p>
+      <p class="muted">${t('Owner: {name}', { name: esc(it.profiles?.display_name || t('ShareShelf user')) })}${avg ? ` · ★ ${avg} (${ratings.length})` : ' · ' + t('no ratings yet')}</p>
       ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
     </div>
     <div class="facts">
-      <div class="fact"><b>${eur(it.price_per_day)}</b><span>per day</span></div>
-      <div class="fact"><b>${eur(it.deposit)}</b><span>deposit</span></div>
-      <div class="fact"><b>${eur(it.item_value)}</b><span>item value</span></div>
+      <div class="fact"><b>${eur(it.price_per_day)}</b><span>${t('per day')}</span></div>
+      <div class="fact"><b>${eur(it.deposit)}</b><span>${t('deposit')}</span></div>
+      <div class="fact"><b>${eur(it.item_value)}</b><span>${t('item value')}</span></div>
     </div>
     ${mine ? `<div class="card stack">
-      <p>${it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.'}</p>
-      ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">Edit listing</a><button class="btn secondary" id="own-toggle">${it.is_active ? 'Hide' : 'Show again'}</button><button class="btn danger" id="own-delete">Delete</button></div>`}
+      <p>${t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
+      ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
     </div>` : `
     <form id="book" class="card stack">
-      <h2>Book it</h2>
+      <h2>${t('Book it')}</h2>
       <div class="grid2">
-        <label class="field">From<input id="from" type="date" min="${today()}" value="${today()}" required></label>
-        <label class="field">To<input id="to" type="date" min="${today()}" value="${today()}" required></label>
+        <label class="field">${t('From')}<input id="from" type="date" min="${today()}" value="${today()}" required></label>
+        <label class="field">${t('To')}<input id="to" type="date" min="${today()}" value="${today()}" required></label>
       </div>
       <div class="total" id="sum"></div>
-      <label class="field">Message to the owner<textarea id="msg" maxlength="500" placeholder="When would you like to pick it up? How can the owner reach you, for example Telegram @name?" required></textarea><small>The owner sees this after you send the request.</small></label>
-      <button class="btn block" id="send">Send booking request</button>
-      <p class="muted small">Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check. <a href="../terms.html" target="_blank">Terms</a></p>
+      <label class="field">${t('Message to the owner')}<textarea id="msg" maxlength="500" placeholder="${t('When would you like to pick it up? How can the owner reach you, for example Telegram @name?')}" required></textarea><small>${t('The owner sees this after you send the request.')}</small></label>
+      <button class="btn block" id="send">${t('Send booking request')}</button>
+      <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
@@ -389,18 +391,18 @@ async function renderItem(id) {
     const d = daysBetween(from.value, to.value);
     const rent = d * it.price_per_day, fee = Math.round(rent * FEE_RATE * 100) / 100;
     document.getElementById('sum').innerHTML = d > MAX_DAYS
-      ? `<span style="color:var(--coral);font-weight:700">During the pilot, rentals are up to ${MAX_DAYS} days.</span>`
-      : `<div class="spread"><span>${d} day${d > 1 ? 's' : ''} × ${eur(it.price_per_day)}</span><span>${eur(rent)}</span></div>
-         <div class="spread muted small"><span>Service fee</span><span>${eur(fee)}</span></div>
-         <div class="spread"><span>You pay</span><b>${eur(rent + fee)}</b></div>
-         <div class="spread muted small"><span>Deposit, held on your card and released after the return check</span><span>${eur(it.deposit)}</span></div>`;
+      ? `<span style="color:var(--coral);font-weight:700">${t('During the pilot, rentals are up to {n} days.', { n: MAX_DAYS })}</span>`
+      : `<div class="spread"><span>${d > 1 ? t('{d} days × {price}', { d, price: eur(it.price_per_day) }) : t('1 day × {price}', { price: eur(it.price_per_day) })}</span><span>${eur(rent)}</span></div>
+         <div class="spread muted small"><span>${t('Service fee')}</span><span>${eur(fee)}</span></div>
+         <div class="spread"><span>${t('You pay')}</span><b>${eur(rent + fee)}</b></div>
+         <div class="spread muted small"><span>${t('Deposit, held on your card and released after the return check')}</span><span>${eur(it.deposit)}</span></div>`;
     document.getElementById('send').disabled = d > MAX_DAYS;
   };
   from.onchange = sum; to.onchange = sum; sum();
   document.getElementById('book').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('send');
-    busy(btn, true, 'Sending…');
+    busy(btn, true, t('Sending…'));
     try {
       const { data: created, error: err } = await sb.from('bookings').insert({
         item_id: it.id, renter_id: me.id, start_date: from.value, end_date: to.value,
@@ -408,7 +410,7 @@ async function renderItem(id) {
       }).select('id').single();
       if (err) throw err;
       notify('booking', created.id);
-      toast('Request sent. The owner will confirm it.');
+      toast(t('Request sent. The owner will confirm it.'));
       location.hash = '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
   });
@@ -425,27 +427,27 @@ async function renderNew(editId = null) {
     it = data; keep = [...it.photo_paths];
   }
   setView(`
-    ${it ? `<a class="link" href="#/item/${it.id}">← Back to the listing</a>` : ''}
-    <h1>${it ? 'Edit listing' : 'List an item'}</h1>
+    ${it ? `<a class="link" href="#/item/${it.id}">${t('← Back to the listing')}</a>` : ''}
+    <h1>${t(it ? 'Edit listing' : 'List an item')}</h1>
     <form id="new" class="stack">
-      <div class="card stack">${it ? '<div class="previews" id="keep-previews"></div>' : ''}${photoPicker('ph', it ? 'Add more photos' : 'Photos')}</div>
+      <div class="card stack">${it ? '<div class="previews" id="keep-previews"></div>' : ''}${photoPicker('ph', t(it ? 'Add more photos' : 'Photos'))}</div>
       <div class="card stack">
-        <label class="field">Title<input id="title" maxlength="80" required placeholder="e.g. Cordless drill with bits"></label>
+        <label class="field">${t('Title')}<input id="title" maxlength="80" required placeholder="${t('e.g. Cordless drill with bits')}"></label>
         <div class="grid2">
-          <label class="field">Category<select id="cat" required>${CATEGORIES.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>
-          <label class="field">District<select id="dist" required>${DISTRICTS.map((d) => `<option${profile?.district === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+          <label class="field">${t('Category')}<select id="cat" required>${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(t(c))}</option>`).join('')}</select></label>
+          <label class="field">${t('District')}<select id="dist" required>${DISTRICTS.map((d) => `<option value="${esc(d)}"${profile?.district === d ? ' selected' : ''}>${esc(t(d))}</option>`).join('')}</select></label>
         </div>
-        <label class="field">Description<textarea id="desc" maxlength="1000" placeholder="What's included, condition, anything the renter should know."></textarea></label>
+        <label class="field">${t('Description')}<textarea id="desc" maxlength="1000" placeholder="${t("What's included, condition, anything the renter should know.")}"></textarea></label>
       </div>
       <div class="card stack">
         <div class="grid2">
-          <label class="field">Price per day (€)<input id="price" type="number" inputmode="decimal" min="1" max="200" step="0.5" required></label>
-          <label class="field">Deposit (€)<input id="dep" type="number" inputmode="decimal" min="0" max="500" step="1" required></label>
+          <label class="field">${t('Price per day (€)')}<input id="price" type="number" inputmode="decimal" min="1" max="200" step="0.5" required></label>
+          <label class="field">${t('Deposit (€)')}<input id="dep" type="number" inputmode="decimal" min="0" max="500" step="1" required></label>
         </div>
-        <label class="field">Item value (€)<input id="val" type="number" inputmode="decimal" min="1" max="500" step="1" required><small>During the pilot, items are capped at €500.</small></label>
-        <p class="muted small" id="tip">Tip: a deposit of about 20–30% of the item's value is common.</p>
+        <label class="field">${t('Item value (€)')}<input id="val" type="number" inputmode="decimal" min="1" max="500" step="1" required><small>${t('During the pilot, items are capped at €500.')}</small></label>
+        <p class="muted small" id="tip">${t("Tip: a deposit of about 20–30% of the item's value is common.")}</p>
       </div>
-      <button class="btn block" id="save">${it ? 'Save changes' : 'Publish listing'}</button>
+      <button class="btn block" id="save">${t(it ? 'Save changes' : 'Publish listing')}</button>
     </form>`);
   bindPhotoPicker('ph', files);
   if (it) {
@@ -455,25 +457,25 @@ async function renderNew(editId = null) {
     const box = document.getElementById('keep-previews');
     const drawKeep = async () => {
       const urls = keep.length ? await photoUrls('item-photos', keep) : [];
-      box.innerHTML = keep.map((p, i) => `<div class="preview"><img src="${urls[i] || ''}" alt="Photo ${i + 1}"><button type="button" data-keep="${i}" aria-label="Remove photo ${i + 1}">×</button></div>`).join('');
+      box.innerHTML = keep.map((p, i) => `<div class="preview"><img src="${urls[i] || ''}" alt="${t('Photo {n}', { n: i + 1 })}"><button type="button" data-keep="${i}" aria-label="${t('Remove photo {n}', { n: i + 1 })}">×</button></div>`).join('');
     };
     box.addEventListener('click', (e) => { const i = e.target.dataset?.keep; if (i !== undefined) { keep.splice(Number(i), 1); drawKeep(); } });
     drawKeep();
   }
   document.getElementById('val').addEventListener('input', (e) => {
     const v = Number(e.target.value);
-    document.getElementById('tip').textContent = v > 500 ? 'Pilot items are capped at €500.' : v ? `Suggested deposit: about ${eur(Math.round(v * 0.25))}.` : "Tip: a deposit of about 20–30% of the item's value is common.";
+    document.getElementById('tip').textContent = v > 500 ? t('Pilot items are capped at €500.') : v ? t('Suggested deposit: about {sum}.', { sum: eur(Math.round(v * 0.25)) }) : t("Tip: a deposit of about 20–30% of the item's value is common.");
   });
   document.getElementById('new').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!files.length && !keep.length) { toast('Add at least one photo so renters can see the item.', true); return; }
-    if (files.length + keep.length > MAX_PHOTOS) { toast(`A listing can have up to ${MAX_PHOTOS} photos. Remove some first.`, true); return; }
+    if (!files.length && !keep.length) { toast(t('Add at least one photo so renters can see the item.'), true); return; }
+    if (files.length + keep.length > MAX_PHOTOS) { toast(t('A listing can have up to {n} photos. Remove some first.', { n: MAX_PHOTOS }), true); return; }
     const btn = document.getElementById('save');
-    busy(btn, true, files.length ? 'Uploading photos…' : 'Saving…');
+    busy(btn, true, t(files.length ? 'Uploading photos…' : 'Saving…'));
     try {
       const id = it ? it.id : crypto.randomUUID();
       const added = files.length ? await uploadPhotos('item-photos', `${me.id}/${id}`, files) : [];
-      busy(btn, true, it ? 'Saving…' : 'Publishing…');
+      busy(btn, true, t(it ? 'Saving…' : 'Publishing…'));
       const fields = {
         photo_paths: keep.concat(added),
         title: document.getElementById('title').value.trim(),
@@ -492,7 +494,7 @@ async function renderNew(editId = null) {
         const dropped = it.photo_paths.filter((p) => !keep.includes(p));
         if (dropped.length) await sb.storage.from('item-photos').remove(dropped);
       }
-      toast(it ? 'Changes saved. Existing bookings keep their price.' : 'Your item is live.');
+      toast(t(it ? 'Changes saved. Existing bookings keep their price.' : 'Your item is live.'));
       location.hash = '#/item/' + id;
     } catch (err) { fail(err); busy(btn, false); }
   });
@@ -502,14 +504,14 @@ async function renderNew(editId = null) {
 let rentalsTab = 'renting';
 async function renderRentals() {
   setView(`
-    <h1>Rentals</h1>
+    <h1>${t('Rentals')}</h1>
     <div class="segmented" role="group" aria-label="Show">
-      <button type="button" data-t="renting" aria-pressed="${rentalsTab === 'renting'}">I'm renting</button>
-      <button type="button" data-t="lending" aria-pressed="${rentalsTab === 'lending'}">My items</button>
+      <button type="button" data-t="renting" aria-pressed="${rentalsTab === 'renting'}">${t("I'm renting")}</button>
+      <button type="button" data-t="lending" aria-pressed="${rentalsTab === 'lending'}">${t('My items')}</button>
     </div>
-    <div id="blist" class="stack"><p class="muted">Loading…</p></div>`);
+    <div id="blist" class="stack"><p class="muted">${t('Loading…')}</p></div>`);
   view.querySelector('.segmented').addEventListener('click', (e) => {
-    const t = e.target.dataset?.t; if (t && t !== rentalsTab) { rentalsTab = t; renderRentals(); }
+    const k = e.target.dataset?.t; if (k && k !== rentalsTab) { rentalsTab = k; renderRentals(); }
   });
   await refreshUnread();
   const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
@@ -518,10 +520,11 @@ async function renderRentals() {
     .eq(col, me.id).order('created_at', { ascending: false });
   if (error) throw error;
   const box = document.getElementById('blist');
+  if (!box) return; // the user moved to another page meanwhile
   if (!data.length) {
     box.innerHTML = rentalsTab === 'renting'
-      ? '<div class="empty"><h3>No rentals yet</h3><p class="muted">Find something nearby and send a booking request.</p><a class="btn" href="#/">Explore items</a></div>'
-      : '<div class="empty"><h3>No requests for your items yet</h3><p class="muted">Requests from renters appear here.</p><a class="btn" href="#/new">List an item</a></div>';
+      ? `<div class="empty"><h3>${t('No rentals yet')}</h3><p class="muted">${t('Find something nearby and send a booking request.')}</p><a class="btn" href="#/">${t('Explore items')}</a></div>`
+      : `<div class="empty"><h3>${t('No requests for your items yet')}</h3><p class="muted">${t('Requests from renters appear here.')}</p><a class="btn" href="#/new">${t('List an item')}</a></div>`;
     return;
   }
   const { data: myReviews } = await sb.from('reviews').select('booking_id').eq('reviewer_id', me.id);
@@ -542,46 +545,46 @@ function bookingCard(b, urlOf, reviewed) {
   const payOpen = b.start_date <= today();
   if (owner && b.status === 'requested') {
     actions = `<form class="stack" data-act="confirm" data-id="${b.id}">
-      <label class="field">Reply to ${esc(other || 'the renter')}<textarea name="note" maxlength="500" required placeholder="Where and when to meet, and how to reach you."></textarea></label>
-      <div class="row"><button class="btn">Confirm</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">Decline</button></div></form>`;
+      <label class="field">${t('Reply to {name}', { name: esc(other || t('the renter')) })}<textarea name="note" maxlength="500" required placeholder="${t('Where and when to meet, and how to reach you.')}"></textarea></label>
+      <div class="row"><button class="btn">${t('Confirm')}</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">${t('Decline')}</button></div></form>`;
   } else if (!owner && (b.status === 'requested' || b.status === 'confirmed')) {
     const step = b.status !== 'confirmed' ? ''
-      : paid ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>`
-      : payOpen ? `<button class="btn" data-act="pay" data-id="${b.id}">Pay ${eur(Number(b.total) + Number(b.service_fee))}</button>`
+      : paid ? `<a class="btn" href="#/handover/${b.id}/pickup">${t('Pickup check')}</a>`
+      : payOpen ? `<button class="btn" data-act="pay" data-id="${b.id}">${t('Pay {sum}', { sum: eur(Number(b.total) + Number(b.service_fee)) })}</button>`
       : '';
-    actions = `<div class="row">${step}<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel request</button></div>`;
+    actions = `<div class="row">${step}<button class="btn danger" data-act="cancel" data-id="${b.id}">${t('Cancel request')}</button></div>`;
   } else if (owner && b.status === 'confirmed') {
-    actions = paid ? `<a class="btn" href="#/handover/${b.id}/pickup">Pickup check</a>` : '';
+    actions = paid ? `<a class="btn" href="#/handover/${b.id}/pickup">${t('Pickup check')}</a>` : '';
   } else if (owner && b.status === 'picked_up') {
-    actions = `<a class="btn" href="#/handover/${b.id}/return">Return check</a>`;
+    actions = `<a class="btn" href="#/handover/${b.id}/return">${t('Return check')}</a>`;
   } else if (b.status === 'completed' && !reviewed.has(b.id)) {
-    actions = `<a class="btn secondary" href="#/review/${b.id}">Rate ${esc(other || '')}</a>`;
+    actions = `<a class="btn secondary" href="#/review/${b.id}">${t('Rate {name}', { name: esc(other || '') })}</a>`;
   }
   const notes = [
-    b.renter_message ? `<div class="note"><b>${owner ? esc(b.renter?.display_name || 'Renter') : 'You'} wrote:</b>\n${esc(b.renter_message)}</div>` : '',
-    b.owner_note ? `<div class="note"><b>${owner ? 'You' : esc(b.owner?.display_name || 'Owner')} replied:</b>\n${esc(b.owner_note)}</div>` : '',
+    b.renter_message ? `<div class="note"><b>${owner ? t('{name} wrote:', { name: esc(b.renter?.display_name || t('Renter')) }) : t('You wrote:')}</b>\n${esc(b.renter_message)}</div>` : '',
+    b.owner_note ? `<div class="note"><b>${owner ? t('You replied:') : t('{name} replied:', { name: esc(b.owner?.display_name || t('Owner')) })}</b>\n${esc(b.owner_note)}</div>` : '',
   ].join('');
-  let hint = !owner && b.status === 'picked_up' ? '<p class="muted small">When you return the item, the owner checks it in the app and closes the rental. Then the rent is charged and the deposit hold is released.</p>' : '';
+  let hint = !owner && b.status === 'picked_up' ? `<p class="muted small">${t('When you return the item, the owner checks it in the app and closes the rental. Then the rent is charged and the deposit hold is released.')}</p>` : '';
   if (b.status === 'confirmed' && !paid) {
     hint += !owner
-      ? `<p class="muted small">${payOpen ? `Pay by card before the pickup check. ${eur(b.deposit)} deposit is only held on your card.` : `Payment opens on the pickup day, ${fmtDate(b.start_date)}.`}</p>`
-      : `<p class="muted small">The pickup check opens when ${esc(other || 'the renter')} has paid in the app${payOpen ? '' : ` (from ${fmtDate(b.start_date)})`}.</p>`;
+      ? `<p class="muted small">${payOpen ? t('Pay by card before the pickup check. {sum} deposit is only held on your card.', { sum: eur(b.deposit) }) : t('Payment opens on the pickup day, {date}.', { date: fmtDate(b.start_date) })}</p>`
+      : `<p class="muted small">${payOpen ? t('The pickup check opens when {name} has paid in the app.', { name: esc(other || t('the renter')) }) : t('The pickup check opens when {name} has paid in the app (from {date}).', { name: esc(other || t('the renter')), date: fmtDate(b.start_date) })}</p>`;
   }
   if (b.payment_status === 'captured') {
-    hint += `<p class="muted small">Charged ${eur(b.captured_amount)}${Number(b.damage_charge) ? `, including ${eur(b.damage_charge)} from the deposit for damage` : ''}. The rest of the hold was released.</p>`;
+    hint += `<p class="muted small">${Number(b.damage_charge) ? t('Charged {sum}, including {damage} from the deposit for damage. The rest of the hold was released.', { sum: eur(b.captured_amount), damage: eur(b.damage_charge) }) : t('Charged {sum}. The rest of the hold was released.', { sum: eur(b.captured_amount) })}</p>`;
   }
   const n = unreadByBooking[b.id] || 0;
-  const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">Chat${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
+  const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">${t('Chat')}${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
   return `<article class="card booking">
     <div class="head">
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
       <div class="stack" style="gap:2px;min-width:0">
-        <b>${esc(b.items?.title || 'Item')}</b>
-        <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)}${owner ? '' : ` + ${eur(b.service_fee)} fee`} · deposit ${eur(b.deposit)}</span>
-        <span class="meta">${owner ? 'Renter' : 'Owner'}: ${esc(other || 'ShareShelf user')}</span>
+        <b>${esc(b.items?.title || t('Item'))}</b>
+        <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)}${owner ? '' : ` + ${eur(b.service_fee)} ${t('fee')}`} · ${t('deposit')} ${eur(b.deposit)}</span>
+        <span class="meta">${t(owner ? 'Renter' : 'Owner')}: ${esc(other || t('ShareShelf user'))}</span>
       </div>
     </div>
-    <div class="row"><span class="status ${b.status}">${STATUS_TEXT[b.status]}</span>${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${PAY_TEXT[b.payment_status]}</span>` : ''}</div>
+    <div class="row"><span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span>${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${t(PAY_TEXT[b.payment_status])}</span>` : ''}</div>
     ${notes}${hint}<div class="row">${chatBtn}${actions}</div>
   </article>`;
 }
@@ -592,9 +595,9 @@ async function onBookingAction(e) {
   if (e.type === 'click' && act === 'confirm') return; // the confirm form submits
   if (e.type === 'submit') e.preventDefault();
   if (act === 'pay') {
-    busy(el, true, 'Opening payment…');
+    busy(el, true, t('Opening payment…'));
     try {
-      const { url } = await pay('checkout', id, { return_url: location.origin + location.pathname });
+      const { url } = await pay('checkout', id, { return_url: location.origin + location.pathname, locale: getLang() });
       location.href = url;
     } catch (err) { fail(err); busy(el, false); }
     return;
@@ -607,21 +610,21 @@ async function onBookingAction(e) {
   if (error) { fail(error); return; }
   if (act !== 'cancel') notify('booking', id);
   else pay('settle', id).catch((err) => console.warn('release hold', err));
-  toast({ confirm: 'Booking confirmed.', decline: 'Request declined.', cancel: 'Request cancelled.' }[act]);
+  toast(t({ confirm: 'Booking confirmed.', decline: 'Request declined.', cancel: 'Request cancelled.' }[act]));
   renderRentals();
 }
 
 // Stripe sends the renter back here after paying. The webhook also records the payment;
 // this check makes the result visible right away.
 async function renderPaid(id) {
-  setView('<p class="muted center pad">Checking the payment…</p>');
+  setView(`<p class="muted center pad">${t('Checking the payment…')}</p>`);
   let status = null;
   for (let i = 0; i < 5 && status !== 'authorized' && status !== 'captured'; i++) {
     try { status = (await pay('sync', id)).payment_status; } catch (err) { console.warn('sync', err); }
     if (status !== 'authorized') await new Promise((r) => setTimeout(r, 1500));
   }
-  if (status === 'authorized' || status === 'captured') toast('Payment done. The deposit is held on your card until the return check.');
-  else toast('We could not confirm the payment yet. Check Rentals in a minute.', true);
+  if (status === 'authorized' || status === 'captured') toast(t('Payment done. The deposit is held on your card until the return check.'));
+  else toast(t('We could not confirm the payment yet. Check Rentals in a minute.'), true);
   rentalsTab = 'renting';
   location.replace('#/rentals');
 }
@@ -636,31 +639,31 @@ async function renderHandover(id, kind) {
   const pickupUrls = pickup?.photo_paths?.length ? await photoUrls('handover-photos', pickup.photo_paths) : [];
   const files = [];
   setView(`
-    <a class="link" href="#/rentals">← Rentals</a>
-    <div class="stack"><span class="meta">${esc(b.items?.title || '')}</span><h1>${isReturn ? 'Return check' : 'Pickup check'}</h1>
-    <p class="muted">${isReturn ? 'Check the item together with the renter. Tap Accepted only when everything is fine; this closes the rental.' : 'Check the item together before it leaves. Photos show the condition at pickup if there is a question later.'}</p></div>
-    ${isReturn && pickupUrls.length ? `<div class="card stack"><h3>Photos from pickup</h3><div class="previews">${pickupUrls.map((u) => `<div class="preview"><img src="${u}" alt="Pickup photo"></div>`).join('')}</div></div>` : ''}
+    <a class="link" href="#/rentals">${t('← Rentals')}</a>
+    <div class="stack"><span class="meta">${esc(b.items?.title || '')}</span><h1>${t(isReturn ? 'Return check' : 'Pickup check')}</h1>
+    <p class="muted">${t(isReturn ? 'Check the item together with the renter. Tap Accepted only when everything is fine; this closes the rental.' : 'Check the item together before it leaves. Photos show the condition at pickup if there is a question later.')}</p></div>
+    ${isReturn && pickupUrls.length ? `<div class="card stack"><h3>${t('Photos from pickup')}</h3><div class="previews">${pickupUrls.map((u) => `<div class="preview"><img src="${u}" alt="${t('Pickup photo')}"></div>`).join('')}</div></div>` : ''}
     <form id="ho" class="stack">
-      <div class="stack">${CHECKLIST.map(([k, t]) => `<label class="check"><input type="checkbox" name="${k}"><span>${esc(t)}</span></label>`).join('')}</div>
-      <div class="card">${photoPicker('hp', 'Photos of the item now (at least one)')}</div>
-      <label class="field">Notes<textarea id="notes" maxlength="500" placeholder="Anything to remember, for example a small scratch on the side."></textarea></label>
-      ${isReturn && b.payment_status === 'authorized' && Number(b.deposit) > 0 ? `<label class="field">Charge for damage from the deposit (€)<input id="damage" type="number" min="0" max="${b.deposit}" step="0.01" value="0" inputmode="decimal"><small>Leave 0 if everything is fine. Up to ${eur(b.deposit)}. Agree on it with the renter and describe it in the notes.</small></label>` : ''}
-      <button class="btn block" id="ok">${isReturn ? 'Accepted, close the rental' : 'Confirm pickup'}</button>
+      <div class="stack">${CHECKLIST.map(([k, label]) => `<label class="check"><input type="checkbox" name="${k}"><span>${esc(t(label))}</span></label>`).join('')}</div>
+      <div class="card">${photoPicker('hp', t('Photos of the item now (at least one)'))}</div>
+      <label class="field">${t('Notes')}<textarea id="notes" maxlength="500" placeholder="${t('Anything to remember, for example a small scratch on the side.')}"></textarea></label>
+      ${isReturn && b.payment_status === 'authorized' && Number(b.deposit) > 0 ? `<label class="field">${t('Charge for damage from the deposit (€)')}<input id="damage" type="number" min="0" max="${b.deposit}" step="0.01" value="0" inputmode="decimal"><small>${t('Leave 0 if everything is fine. Up to {sum}. Agree on it with the renter and describe it in the notes.', { sum: eur(b.deposit) })}</small></label>` : ''}
+      <button class="btn block" id="ok">${t(isReturn ? 'Accepted, close the rental' : 'Confirm pickup')}</button>
     </form>`);
   bindPhotoPicker('hp', files);
   document.getElementById('ho').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!files.length) { toast('Add at least one photo of the item.', true); return; }
+    if (!files.length) { toast(t('Add at least one photo of the item.'), true); return; }
     const checklist = Object.fromEntries(CHECKLIST.map(([k]) => [k, e.target.elements[k].checked]));
     const damage = Number(document.getElementById('damage')?.value || 0);
-    if (damage < 0 || damage > Number(b.deposit)) { toast(`The damage charge can be up to ${eur(b.deposit)}.`, true); return; }
-    if (damage > 0 && !document.getElementById('notes').value.trim()) { toast('Describe the damage in the notes.', true); return; }
+    if (damage < 0 || damage > Number(b.deposit)) { toast(t('The damage charge can be up to {sum}.', { sum: eur(b.deposit) }), true); return; }
+    if (damage > 0 && !document.getElementById('notes').value.trim()) { toast(t('Describe the damage in the notes.'), true); return; }
     if (isReturn && !damage && !Object.values(checklist).every(Boolean)) {
-      toast('Tick every point before accepting. If something is wrong, add a note and talk to the renter first.', true);
+      toast(t('Tick every point before accepting. If something is wrong, add a note and talk to the renter first.'), true);
       return;
     }
     const btn = document.getElementById('ok');
-    busy(btn, true, 'Saving photos…');
+    busy(btn, true, t('Saving photos…'));
     try {
       const photo_paths = await uploadPhotos('handover-photos', `${id}/${kind}`, files);
       const { error: e1 } = await sb.from('handovers').insert({ booking_id: id, kind, checklist, photo_paths, notes: document.getElementById('notes').value.trim() || null, created_by: me.id });
@@ -669,12 +672,12 @@ async function renderHandover(id, kind) {
       if (e2) throw e2;
       if (isReturn) notify('booking', id);
       if (isReturn && b.payment_status === 'authorized') {
-        busy(btn, true, 'Charging the card…');
+        busy(btn, true, t('Charging the card…'));
         try {
           const r = await pay('settle', id, { damage });
-          toast(`Rental closed. ${eur(r.captured)} charged${r.released ? `, ${eur(r.released)} hold released` : ''}.`);
+          toast(r.released ? t('Rental closed. {sum} charged, {rel} hold released.', { sum: eur(r.captured), rel: eur(r.released) }) : t('Rental closed. {sum} charged.', { sum: eur(r.captured) }));
         } catch (err) { fail(err); }
-      } else toast(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!');
+      } else toast(t(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!'));
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
   });
@@ -689,13 +692,13 @@ async function renderReview(id) {
   const otherName = iAmOwner ? b.renter?.display_name : b.owner?.display_name;
   let rating = 0;
   setView(`
-    <a class="link" href="#/rentals">← Rentals</a>
-    <h1>Rate ${esc(otherName || 'the other person')}</h1>
+    <a class="link" href="#/rentals">${t('← Rentals')}</a>
+    <h1>${t('Rate {name}', { name: esc(otherName || t('the other person')) })}</h1>
     <p class="muted">${esc(b.items?.title || '')}</p>
     <form id="rv" class="stack card">
-      <div class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="false" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
-      <label class="field">Comment (optional)<textarea id="cm" maxlength="500"></textarea></label>
-      <button class="btn block" id="rs">Send rating</button>
+      <div class="stars" role="group" aria-label="${t('Rating')}">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="false" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+      <label class="field">${t('Comment (optional)')}<textarea id="cm" maxlength="500"></textarea></label>
+      <button class="btn block" id="rs">${t('Send rating')}</button>
     </form>`);
   document.querySelector('.stars').addEventListener('click', (e) => {
     const n = Number(e.target.dataset?.n); if (!n) return;
@@ -704,12 +707,12 @@ async function renderReview(id) {
   });
   document.getElementById('rv').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!rating) { toast('Choose 1 to 5 stars.', true); return; }
+    if (!rating) { toast(t('Choose 1 to 5 stars.'), true); return; }
     const btn = document.getElementById('rs');
     busy(btn, true);
     const { error: err } = await sb.from('reviews').insert({ booking_id: id, reviewer_id: me.id, reviewee_id: iAmOwner ? b.renter_id : b.owner_id, rating, comment: document.getElementById('cm').value.trim() || null });
     if (err) { fail(err); busy(btn, false); return; }
-    toast('Thanks for your rating.');
+    toast(t('Thanks for your rating.'));
     location.hash = '#/rentals';
   });
 }
@@ -745,7 +748,7 @@ async function watchInbox() {
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (p) => {
       if (p.new.sender_id !== me.id && p.new.booking_id !== openChatId) {
         refreshUnread();
-        if (!location.hash.startsWith('#/chat/')) toast('New message in your rentals.');
+        if (!location.hash.startsWith('#/chat/')) toast(t('New message in your rentals.'));
       }
     })
     .subscribe();
@@ -755,9 +758,9 @@ async function markRead(bookingId) {
 }
 function messageHtml(m, urls) {
   const mine = m.sender_id === me.id;
-  const t = new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const img = m.photo_path && urls[m.photo_path] ? `<img src="${urls[m.photo_path]}" alt="Photo in chat">` : (m.photo_path ? '<span class="muted small">Photo</span>' : '');
-  return `<div class="msg ${mine ? 'mine' : ''}" data-id="${m.id}">${img}${m.body ? `<p>${esc(m.body)}</p>` : ''}<time>${t}</time></div>`;
+  const time = new Date(m.created_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const img = m.photo_path && urls[m.photo_path] ? `<img src="${urls[m.photo_path]}" alt="${t('Photo in chat')}">` : (m.photo_path ? `<span class="muted small">${t('Photo')}</span>` : '');
+  return `<div class="msg ${mine ? 'mine' : ''}" data-id="${m.id}">${img}${m.body ? `<p>${esc(m.body)}</p>` : ''}<time>${time}</time></div>`;
 }
 async function renderChat(id) {
   const { data: b, error } = await sb.from('bookings')
@@ -768,22 +771,22 @@ async function renderChat(id) {
   if (chatChannel) { sb.removeChannel(chatChannel); chatChannel = null; }
   openChatId = id;
   const owner = b.owner_id === me.id;
-  const other = (owner ? b.renter?.display_name : b.owner?.display_name) || 'ShareShelf user';
+  const other = (owner ? b.renter?.display_name : b.owner?.display_name) || t('ShareShelf user');
   const closed = ['declined', 'cancelled'].includes(b.status);
   setView(`
-    <a class="link" href="#/rentals">← Rentals</a>
-    <div class="stack" style="gap:2px"><h1>${esc(other)}</h1><span class="meta">${esc(b.items?.title || '')} · ${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · <span class="status ${b.status}">${STATUS_TEXT[b.status]}</span></span></div>
+    <a class="link" href="#/rentals">${t('← Rentals')}</a>
+    <div class="stack" style="gap:2px"><h1>${esc(other)}</h1><span class="meta">${esc(b.items?.title || '')} · ${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · <span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span></span></div>
     <div class="chat" id="chat" aria-live="polite">
-      ${b.renter_message ? `<div class="msg ${owner ? '' : 'mine'}"><p>${esc(b.renter_message)}</p><time>Booking request</time></div>` : ''}
-      ${b.owner_note ? `<div class="msg ${owner ? 'mine' : ''}"><p>${esc(b.owner_note)}</p><time>Reply on confirmation</time></div>` : ''}
-      <p class="muted small center" id="chat-loading">Loading messages…</p>
+      ${b.renter_message ? `<div class="msg ${owner ? '' : 'mine'}"><p>${esc(b.renter_message)}</p><time>${t('Booking request')}</time></div>` : ''}
+      ${b.owner_note ? `<div class="msg ${owner ? 'mine' : ''}"><p>${esc(b.owner_note)}</p><time>${t('Reply on confirmation')}</time></div>` : ''}
+      <p class="muted small center" id="chat-loading">${t('Loading messages…')}</p>
     </div>
-    ${closed ? '<p class="muted center">This booking is closed, so the chat is read-only.</p>' : `
+    ${closed ? `<p class="muted center">${t('This booking is closed, so the chat is read-only.')}</p>` : `
     <form id="composer" class="composer">
-      <label class="icon-btn" for="chat-photo" title="Send a photo" aria-label="Send a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label>
+      <label class="icon-btn" for="chat-photo" title="${t('Send a photo')}" aria-label="${t('Send a photo')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label>
       <input class="sr-only" id="chat-photo" type="file" accept="image/*">
-      <textarea id="chat-text" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message"></textarea>
-      <button class="btn" id="chat-send" aria-label="Send">Send</button>
+      <textarea id="chat-text" rows="1" maxlength="2000" placeholder="${t('Write a message')}" aria-label="${t('Message')}"></textarea>
+      <button class="btn" id="chat-send" aria-label="${t('Send')}">${t('Send')}</button>
     </form>`}`);
   const box = document.getElementById('chat');
   const seen = new Set();
@@ -801,7 +804,7 @@ async function renderChat(id) {
   const { data: msgs, error: e2 } = await sb.from('messages').select('*').eq('booking_id', id).order('created_at');
   document.getElementById('chat-loading')?.remove();
   if (e2) throw e2;
-  if (!msgs.length) box.insertAdjacentHTML('beforeend', `<p class="muted small center" id="chat-empty">Agree on the time and place for the handover here.</p>`);
+  if (!msgs.length) box.insertAdjacentHTML('beforeend', `<p class="muted small center" id="chat-empty">${t('Agree on the time and place for the handover here.')}</p>`);
   await add(msgs);
   await markRead(id);
   refreshUnread();
@@ -836,7 +839,7 @@ async function renderChat(id) {
   document.getElementById('chat-photo').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    toast('Sending photo…');
+    toast(t('Sending photo…'));
     try {
       const [path] = await uploadPhotos('handover-photos', `${id}/chat`, [await compress(f)]);
       await send(null, path);
@@ -853,22 +856,22 @@ async function renderMe() {
   if (error) throw error;
   const avg = revs?.length ? (revs.reduce((s, r) => s + r.rating, 0) / revs.length).toFixed(1) : null;
   setView(`
-    <h1>${esc(profile?.display_name || 'Profile')}</h1>
-    <p class="muted">${esc(me.email)}${avg ? ` · ★ ${avg} from ${revs.length} rating${revs.length > 1 ? 's' : ''}` : ''}</p>
+    <h1>${esc(profile?.display_name || t('Profile'))}</h1>
+    <p class="muted">${esc(me.email)}${avg ? ` · ★ ${avg} (${revs.length})` : ''}</p>
     <form id="pf" class="card stack">
-      <label class="field">First name<input id="pn" maxlength="60" required value="${esc(profile?.display_name || '')}"></label>
-      <label class="check"><input type="checkbox" id="pe"${profile?.email_notifications === false ? '' : ' checked'}><span>Email me about booking requests, confirmations and new messages</span></label>
-      <label class="field">Home district<select id="pd"><option value="">Not set</option>${DISTRICTS.map((d) => `<option${profile?.district === d ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
-      <button class="btn secondary" id="ps">Save profile</button>
+      <label class="field">${t('First name')}<input id="pn" maxlength="60" required value="${esc(profile?.display_name || '')}"></label>
+      <label class="check"><input type="checkbox" id="pe"${profile?.email_notifications === false ? '' : ' checked'}><span>${t('Email me about booking requests, confirmations and new messages')}</span></label>
+      <label class="field">${t('Home district')}<select id="pd"><option value="">${t('Not set')}</option>${DISTRICTS.map((d) => `<option value="${esc(d)}"${profile?.district === d ? ' selected' : ''}>${esc(t(d))}</option>`).join('')}</select></label>
+      <button class="btn secondary" id="ps">${t('Save profile')}</button>
     </form>
     <section class="stack">
-      <h2>Your items</h2>
+      <h2>${t('Your items')}</h2>
       ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
-        <div class="spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="meta">${eur(i.price_per_day)}/day${i.is_active ? '' : ' · hidden'}</span></div>
-        <div class="row small"><a class="link" href="#/edit/${i.id}">Edit</a><button class="link" data-toggle="${i.id}">${i.is_active ? 'Hide' : 'Show again'}</button><button class="link danger-link" data-del="${i.id}">Delete</button></div>
-      </div>`).join('') : '<p class="muted">You have not listed anything yet. <a href="#/new">List an item</a></p>'}
+        <div class="spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="meta">${t('{price} / day', { price: eur(i.price_per_day) })}${i.is_active ? '' : ' · ' + t('hidden')}</span></div>
+        <div class="row small"><a class="link" href="#/edit/${i.id}">${t('Edit')}</a><button class="link" data-toggle="${i.id}">${t(i.is_active ? 'Hide' : 'Show again')}</button><button class="link danger-link" data-del="${i.id}">${t('Delete')}</button></div>
+      </div>`).join('') : `<p class="muted">${t('You have not listed anything yet.')} <a href="#/new">${t('List an item')}</a></p>`}
     </section>
-    <button class="btn danger block" id="out">Sign out</button>`);
+    <button class="btn danger block" id="out">${t('Sign out')}</button>`);
   document.getElementById('pf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('ps');
@@ -876,7 +879,7 @@ async function renderMe() {
     const { data, error: err } = await sb.from('profiles').update({ display_name: document.getElementById('pn').value.trim(), district: document.getElementById('pd').value || null, email_notifications: document.getElementById('pe').checked }).eq('id', me.id).select().single();
     busy(btn, false);
     if (err) { fail(err); return; }
-    profile = data; toast('Profile saved.'); renderMe();
+    profile = data; toast(t('Profile saved.')); renderMe();
   });
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
   view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
@@ -916,6 +919,16 @@ async function start() {
   window.addEventListener('hashchange', router);
   router();
 }
+// Static labels in index.html carry data-i18n with their English text.
+function applyShell() {
+  document.documentElement.lang = getLang();
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  const sel = document.getElementById('lang');
+  if (sel) sel.value = getLang();
+}
+document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); router(); });
+applyShell();
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // A tab left open for hours keeps old code. Check for a newer version and offer a reload.
@@ -925,7 +938,7 @@ async function checkForUpdate() {
     if (live && live !== APP_VERSION && !document.getElementById('update-bar')) {
       const bar = document.createElement('button');
       bar.id = 'update-bar'; bar.type = 'button'; bar.className = 'update-bar';
-      bar.textContent = 'A new version of ShareShelf is ready. Tap to update.';
+      bar.textContent = t('A new version of ShareShelf is ready. Tap to update.');
       bar.onclick = () => location.reload();
       document.body.appendChild(bar);
     }

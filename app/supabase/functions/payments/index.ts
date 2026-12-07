@@ -124,7 +124,7 @@ async function handleWebhook(req: Request) {
 }
 
 // ---------- app actions ----------
-async function checkout(b: any, user: any, returnUrl: string) {
+async function checkout(b: any, user: any, returnUrl: string, lang: string) {
   if (b.renter_id !== user.id) return json({ error: 'Only the renter pays for a booking.' }, 403);
   if (b.status !== 'confirmed') return json({ error: 'You can pay after the owner confirms the booking.' }, 409);
   if (b.payment_status === 'authorized' || b.payment_status === 'captured') return json({ error: 'This booking is already paid.' }, 409);
@@ -144,7 +144,7 @@ async function checkout(b: any, user: any, returnUrl: string) {
     integration_identifier: INTEGRATION_ID,
     client_reference_id: b.id,
     customer_email: user.email ?? undefined,
-    locale: 'auto',
+    locale: ['en', 'et', 'ru'].includes(lang) ? lang : 'auto',
     line_items: [
       { quantity: 1, price_data: { currency: 'eur', unit_amount: cents(b.total), product_data: { name: `Rental: ${title}`, description: `${b.start_date} – ${b.end_date}, ${b.days} day${b.days > 1 ? 's' : ''}` } } },
       { quantity: 1, price_data: { currency: 'eur', unit_amount: cents(b.service_fee), product_data: { name: 'ShareShelf service fee' } } },
@@ -194,14 +194,14 @@ Deno.serve(async (req) => {
     const user = auth?.user;
     if (!user) return json({ error: 'Sign in first.' }, 401);
 
-    const { action, id, damage, return_url } = await req.json().catch(() => ({}));
+    const { action, id, damage, return_url, locale } = await req.json().catch(() => ({}));
     if (typeof id !== 'string') return json({ error: 'Missing booking id' }, 400);
     const { data: b } = await admin.from('bookings').select('*, items(title)').eq('id', id).maybeSingle();
     if (!b || ![b.renter_id, b.owner_id].includes(user.id)) return json({ error: 'Booking not found' }, 403);
 
     if (action === 'checkout') {
       const ret = typeof return_url === 'string' && LOCAL_APPS.some((re) => re.test(return_url)) ? return_url : APP_URL;
-      return await checkout(b, user, ret);
+      return await checkout(b, user, ret, typeof locale === 'string' ? locale : 'auto');
     }
     if (action === 'sync') {
       if (!b.checkout_session_id) return json({ payment_status: b.payment_status });

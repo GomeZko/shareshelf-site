@@ -141,3 +141,6 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size
 .status.pay-released{background:var(--band);color:var(--muted)}
 .status.pay-failed{background:#FFE3E0;color:#9A2219}
 @media (prefers-color-scheme: dark){.status.pay-authorized,.status.pay-captured{background:#12392D;color:#7CE6BF}.status.pay-failed{background:#3A1E2A;color:#FF9C94}}
+.top-right{display:flex;align-items:center;gap:8px}
+.lang-select{appearance:none;-webkit-appearance:none;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 13px var(--body,inherit);border-radius:999px;padding:5px 12px;min-height:32px;cursor:pointer}
+.lang-select:focus-visible{outline:3px solid var(--sun);outline-offset:1px}
