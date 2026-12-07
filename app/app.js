@@ -1,6 +1,6 @@
 // ShareShelf pilot web app.
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
@@ -28,7 +28,7 @@ let profile = null;   // public.profiles row
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

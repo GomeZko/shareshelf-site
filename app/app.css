@@ -13,6 +13,7 @@
   --brand:#9B85FF; --brand-soft:#2A2152; --line:#3B3360; --line-strong:#B3ACD3; --on-brand:#0E0A20; --ok:#3FD3A0; --warn:#F2B46A;
   color-scheme:dark}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0;letter-spacing:-.01em}

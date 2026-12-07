@@ -1,6 +1,6 @@
 // Small service worker: keeps the app shell available and makes the app installable.
 // Data from Supabase is never cached here.
-const CACHE = 'shareshelf-shell-v1';
+const CACHE = 'shareshelf-shell-v2';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   // Network first, so a new version shows up right away; fall back to the cache offline.
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
