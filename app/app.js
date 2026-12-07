@@ -3,6 +3,9 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
+// Keep in step with version.txt: open tabs compare the two and offer to reload.
+const APP_VERSION = '2026-12-07.4';
+
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
 const MAX_PHOTOS = 5;
@@ -772,4 +775,20 @@ async function start() {
   router();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// A tab left open for hours keeps old code. Check for a newer version and offer a reload.
+async function checkForUpdate() {
+  try {
+    const live = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (live && live !== APP_VERSION && !document.getElementById('update-bar')) {
+      const bar = document.createElement('button');
+      bar.id = 'update-bar'; bar.type = 'button'; bar.className = 'update-bar';
+      bar.textContent = 'A new version of ShareShelf is ready. Tap to update.';
+      bar.onclick = () => location.reload();
+      document.body.appendChild(bar);
+    }
+  } catch { /* offline: try again later */ }
+}
+setInterval(checkForUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 start();
