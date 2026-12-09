@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=18';
-import { agreementHtml } from './agreement.js?v=18';
+import { t, getLang, setLang, locale } from './i18n.js?v=19';
+import { agreementHtml } from './agreement.js?v=19';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.7';
+const APP_VERSION = '2026-12-09.8';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -226,6 +226,7 @@ async function router() {
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
   const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts)/.test(path) ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
+  tabs.classList.toggle('no-fab', /^\/(new|edit|chat|handover|welcome)/.test(path));
   for (const [re, fn] of routes) {
     const m = path.match(re);
     if (m) {
@@ -366,20 +367,51 @@ async function renderWelcome() {
   stage.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(step + 1); if (e.key === 'ArrowLeft') show(step - 1); });
 }
 
+// ---------- "what's next" banner on the explore page ----------
+async function showNextUp() {
+  const { data, error } = await sb.from('bookings')
+    .select('id,status,payment_status,start_date,end_date,renter_id,owner_id,items(title),renter:profiles!bookings_renter_id_fkey(display_name),owner:profiles!bookings_owner_id_fkey(display_name)')
+    .or(`renter_id.eq.${me.id},owner_id.eq.${me.id}`).in('status', ['requested', 'confirmed', 'picked_up']);
+  const box = document.getElementById('nextup');
+  if (error || !box || !data?.length) return;
+  const now = today();
+  const cards = data.map((b) => {
+    const owner = b.owner_id === me.id;
+    const v = { item: esc(b.items?.title || t('Item')), name: esc((owner ? b.renter : b.owner)?.display_name || t('ShareShelf user')), date: fmtDate(b.end_date), start: fmtDate(b.start_date) };
+    const paid = ['authorized', 'captured'].includes(b.payment_status);
+    if (b.status === 'requested') return owner ? [0, 'act', t('{name} wants to rent {item}', v), t('Confirm or decline'), b, 'lending'] : [5, 'info', t('Waiting for {name} to reply', v), v.item, b, 'renting'];
+    if (b.status === 'confirmed') {
+      if (b.start_date > now) return [6, 'info', t('Pickup on {start}: {item}', v), t('Agree on the handover in the chat'), b, owner ? 'lending' : 'renting'];
+      if (!paid) return owner ? [4, 'info', t('{name} pays for {item} today', v), t('The pickup check opens after the payment'), b, 'lending'] : [1, 'act', t('Pay for {item} today', v), t('Then do the pickup check with {name}', v), b, 'renting'];
+      return [2, 'act', t('Pickup today: {item}', v), t('Do the pickup check together'), b, owner ? 'lending' : 'renting'];
+    }
+    if (b.end_date <= now) return [3, 'act', owner ? t('{item} comes back today', v) : t('Return {item} today', v), t('Do the return check together'), b, owner ? 'lending' : 'renting'];
+    return [7, 'ok', owner ? t('{item} is with {name} until {date}', v) : t('{item} is with you until {date}', v), t('Chat'), b, owner ? 'lending' : 'renting'];
+  }).sort((a, b) => a[0] - b[0]);
+  const [, tone, title, sub, , side] = cards[0];
+  box.innerHTML = `<a class="nextup ${tone}" href="#/rentals" data-side="${side}">
+    <span class="nu-text"><b>${title}</b><small>${sub}${cards.length > 1 ? ` · ${t('{n} more', { n: cards.length - 1 })}` : ''}</small></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
+  box.querySelector('a').addEventListener('click', (e) => { rentalsTab = e.currentTarget.dataset.side; });
+}
+
 // ---------- explore ----------
 let homeFilter = { q: '', cat: 'All' };
 async function renderHome() {
   setView(`
+    <div id="nextup"></div>
     <div class="stack">
       <h1>${t('What do you need?')}</h1>
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
     </div>
-    <div id="list" class="items"><p class="muted">${t('Loading items…')}</p></div>`);
+    <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>`);
+  showNextUp().catch((err) => console.warn("next up", err));
   const { data, error } = await sb.from('items')
     .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name,verified_at)')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
+  document.getElementById('list')?.removeAttribute('aria-busy');
   const first = data.map((i) => i.photo_paths[0]).filter(Boolean);
   const urls = first.length ? await photoUrls('item-photos', first) : [];
   const urlOf = Object.fromEntries(first.map((p, i) => [p, urls[i]]));
@@ -596,7 +628,7 @@ async function renderRentals() {
       <button type="button" data-t="renting" aria-pressed="${rentalsTab === 'renting'}">${t("I'm renting")}</button>
       <button type="button" data-t="lending" aria-pressed="${rentalsTab === 'lending'}">${t('My items')}</button>
     </div>
-    <div id="blist" class="stack"><p class="muted">${t('Loading…')}</p></div>`);
+    <div id="blist" class="stack" aria-busy="true">${'<div class="card skel-booking" aria-hidden="true"><span class="skel line"></span><div class="row"><span class="skel sq"></span><span class="skel line"></span></div></div>'.repeat(2)}</div>`);
   view.querySelector('.segmented').addEventListener('click', (e) => {
     const k = e.target.dataset?.t; if (k && k !== rentalsTab) { rentalsTab = k; renderRentals(); }
   });
@@ -620,6 +652,8 @@ async function renderRentals() {
   const urls = first.length ? await photoUrls('item-photos', first) : [];
   const urlOf = Object.fromEntries(first.map((p, i) => [p, urls[i]]));
   box.innerHTML = data.map((b) => bookingCard(b, urlOf, reviewed)).join('');
+  box.removeAttribute('aria-busy');
+  stampAdvanced(box);
   box.addEventListener('click', onBookingAction);
   box.addEventListener('submit', onBookingAction);
 }
@@ -670,7 +704,7 @@ function bookingCard(b, urlOf, reviewed) {
   const n = unreadByBooking[b.id] || 0;
   const agreeLink = b.status === 'declined' ? '' : `<a class="btn secondary" href="#/agreement/${b.id}">${t('Agreement')}</a>`;
   const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">${t('Chat')}${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
-  return `<article class="card booking">
+  return `<article class="card booking" data-id="${b.id}" data-step="${['declined', 'cancelled'].includes(b.status) ? -1 : stepOf(b)}">
     ${progressTrack(b)}
     <div class="head">
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
@@ -686,10 +720,26 @@ function bookingCard(b, urlOf, reviewed) {
 }
 // Where a rental is: the same five steps as the walkthrough.
 const STEPS = ['Requested', 'Confirmed', 'Paid', 'In use', 'Returned'];
+const stepOf = (b) => b.status === 'requested' ? 0 : b.status === 'confirmed' ? (['authorized', 'captured'].includes(b.payment_status) ? 2 : 1)
+  : b.status === 'picked_up' ? 3 : 4;
+// Stamp a booking whose step moved on since this device last showed it, and grow its bar.
+function stampAdvanced(box) {
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('ss-steps') || '{}'); } catch { /* keep empty */ }
+  box.querySelectorAll('article.booking[data-id]').forEach((card) => {
+    const id = card.dataset.id, step = Number(card.dataset.step);
+    if (step < 0) return;
+    if (seen[id] !== undefined && step > seen[id]) {
+      card.querySelector('.track li.now, .track li:last-child')?.classList.add('fresh');
+      card.insertAdjacentHTML('beforeend', `<i class="stamp" aria-hidden="true">${esc(t(STEPS[step]))}</i>`);
+    }
+    seen[id] = step;
+  });
+  try { localStorage.setItem('ss-steps', JSON.stringify(seen)); } catch { /* private mode */ }
+}
 function progressTrack(b) {
   if (['declined', 'cancelled'].includes(b.status)) return '';
-  const i = b.status === 'requested' ? 0 : b.status === 'confirmed' ? (['authorized', 'captured'].includes(b.payment_status) ? 2 : 1)
-    : b.status === 'picked_up' ? 3 : 4;
+  const i = stepOf(b);
   return `<div class="track" role="img" aria-label="${t('Step {n} of {total}', { n: i + 1, total: STEPS.length })}: ${t(STEPS[i])}">
     <ol>${STEPS.map((_, k) => `<li class="${k < i || b.status === 'completed' ? 'done' : k === i ? 'now' : ''}"></li>`).join('')}</ol>
     <span><b>${t(STEPS[i])}</b> · ${t('step {n} of {total}', { n: i + 1, total: STEPS.length })}</span>
