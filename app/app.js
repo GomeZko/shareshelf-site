@@ -2,11 +2,12 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=21';
-import { agreementHtml } from './agreement.js?v=21';
+import { t, getLang, setLang, locale } from './i18n.js?v=22';
+import { agreementHtml } from './agreement.js?v=22';
+import { statsHtml } from './pilot.js?v=22';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.10';
+const APP_VERSION = '2026-12-09.11';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -451,40 +452,8 @@ async function renderPilot() {
   const { data: s, error } = await sb.rpc('pilot_stats');
   const box = document.getElementById('pilot'); if (!box) return;
   if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
-  const n = (v) => new Intl.NumberFormat(locale()).format(v);
-  const tile = (label, value, hint = '') => `<div class="metric"><span>${label}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ''}</div>`;
-  const max = Math.max(1, ...s.signups.map((d) => d.n));
-  const conv = s.requests ? Math.round((s.completed / s.requests) * 100) : 0;
   box.removeAttribute('aria-busy');
-  box.innerHTML = `
-    <section class="stack"><h2>${t('People')}</h2><div class="metrics">
-      ${tile(t('Users'), n(s.users), t('+{n} in 7 days', { n: s.users_7d }))}
-      ${tile(t('Verified owners'), n(s.verified))}
-      ${tile(t('Active listings'), n(s.items), t('from {n} owners', { n: s.owners }))}
-      ${tile(t('Open requests'), n(s.wanted_open), t('{n} found', { n: s.wanted_found }))}
-    </div></section>
-    <section class="stack"><h2>${t('Rentals')}</h2><div class="metrics">
-      ${tile(t('Booking requests'), n(s.requests))}
-      ${tile(t('Confirmed'), n(s.confirmed), t('{n} declined or cancelled', { n: s.declined }))}
-      ${tile(t('Completed'), n(s.completed), t('{n}% of requests', { n: conv }))}
-      ${tile(t('Rating'), s.avg_rating ? `★ ${s.avg_rating}` : '—', t('{n} reviews', { n: s.reviews }))}
-    </div></section>
-    <section class="stack"><h2>${t('Money')}</h2><div class="metrics">
-      ${tile(t('Paid deals'), n(s.paid_deals))}
-      ${tile(t('Turnover'), eur(s.gmv))}
-      ${tile(t('Service fees'), eur(s.fees))}
-      ${tile(t('Held on cards now'), eur(s.held))}
-      ${tile(t('Paid to owners'), eur(s.payouts_sent), Number(s.payouts_waiting) ? t('{sum} waiting', { sum: eur(s.payouts_waiting) }) : '')}
-    </div></section>
-    <section class="card stack"><h2>${t('Sign-ups, last 14 days')}</h2>
-      <div class="bars">${s.signups.map((d) => `<div class="bar" title="${d.day}: ${d.n}"><span style="height:${Math.round((d.n / max) * 100)}%"></span><small>${new Date(d.day + 'T00:00:00').getDate()}</small></div>`).join('')}</div>
-    </section>
-    <section class="card stack"><h2>${t('Listings by category')}</h2>
-      ${s.categories.length ? s.categories.map((c) => `<div class="spread"><span>${esc(t(c.category))}</span><b>${c.n}</b></div>`).join('') : `<p class="muted">${t('No listings yet.')}</p>`}
-    </section>
-    <section class="card stack"><h2>${t('What people are looking for')}</h2>
-      ${s.wanted_top.length ? s.wanted_top.map((w) => `<div class="spread"><span>${esc(w.title)}</span><span class="meta">${w.district ? esc(t(w.district)) : ''}</span></div>`).join('') : `<p class="muted">${t('No open requests.')}</p>`}
-    </section>`;
+  box.innerHTML = statsHtml(s);
 }
 
 // ---------- explore ----------

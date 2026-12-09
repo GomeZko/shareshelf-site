@@ -259,6 +259,12 @@ const ET = {
   "No listings yet.": "Kuulutusi veel pole.",
   "What people are looking for": "Mida inimesed otsivad",
   "No open requests.": "Avatud soove pole.",
+  "Team": "Meeskond",
+  "Team dashboard": "Meeskonna ülevaade",
+  "Sign in with the team account to see the pilot numbers.": "Logi sisse meeskonna kontoga, et näha piloodi numbreid.",
+  "Wrong email or password.": "Vale e-post või parool.",
+  "This account is not on the team list.": "Seda kontot pole meeskonna nimekirjas.",
+  "Updated {time}. Refreshes every minute.": "Uuendatud {time}. Uueneb iga minuti järel.",
 };
 
 const RU = {
@@ -502,6 +508,12 @@ const RU = {
   "No listings yet.": "Объявлений пока нет.",
   "What people are looking for": "Что ищут люди",
   "No open requests.": "Открытых запросов нет.",
+  "Team": "Команда",
+  "Team dashboard": "Панель команды",
+  "Sign in with the team account to see the pilot numbers.": "Войдите в командный аккаунт, чтобы увидеть цифры пилота.",
+  "Wrong email or password.": "Неверная почта или пароль.",
+  "This account is not on the team list.": "Этого аккаунта нет в списке команды.",
+  "Updated {time}. Refreshes every minute.": "Обновлено в {time}. Обновляется каждую минуту.",
 };
 
 const DICT = { et: ET, ru: RU };
