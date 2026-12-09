@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { t, getLang, setLang, locale } from './i18n.js?v=11';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.1';
+const APP_VERSION = '2026-12-09.2';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -41,6 +41,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
+const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 
 function toast(msg, isError = false) {
@@ -350,19 +351,21 @@ async function renderItem(id) {
   const ratings = rev.data || [];
   const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
   const mine = it.owner_id === me.id;
+  const ownerName = it.profiles?.display_name || t('ShareShelf user');
   setView(`
     <a class="link" href="#/">${t('← Back')}</a>
     ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(t(it.category))}</div>`}
-    <div class="stack">
+    <div class="stack" style="gap:8px">
       <span class="meta">${esc(t(it.category))} · ${esc(it.district)}</span>
       <h1>${esc(it.title)}</h1>
-      <p class="muted">${t('Owner: {name}', { name: esc(it.profiles?.display_name || t('ShareShelf user')) })}${avg ? ` · ★ ${avg} (${ratings.length})` : ' · ' + t('no ratings yet')}</p>
-      ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
+      <p class="big-price">${eur(it.price_per_day)} <span>${t('per day')}</span></p>
     </div>
+    <div class="card owner"><span class="avatar" aria-hidden="true">${esc(initials(ownerName))}</span><div><b>${esc(ownerName)}</b><span class="meta">${t('Owner')} · ${avg ? `★ ${avg} (${ratings.length})` : t('no ratings yet')}</span></div></div>
+    ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
     <div class="facts">
-      <div class="fact"><b>${eur(it.price_per_day)}</b><span>${t('per day')}</span></div>
-      <div class="fact"><b>${eur(it.deposit)}</b><span>${t('deposit')}</span></div>
-      <div class="fact"><b>${eur(it.item_value)}</b><span>${t('item value')}</span></div>
+      <div class="fact"><span>${t('deposit')}</span><b>${eur(it.deposit)}</b></div>
+      <div class="fact"><span>${t('item value')}</span><b>${eur(it.item_value)}</b></div>
+      <div class="fact"><span>${esc(it.district)}</span></div>
     </div>
     ${mine ? `<div class="card stack">
       <p>${t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
