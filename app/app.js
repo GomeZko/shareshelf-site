@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { t, getLang, setLang, locale } from './i18n.js?v=11';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.2';
+const APP_VERSION = '2026-12-09.3';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -934,6 +934,18 @@ function applyShell() {
   if (sel) sel.value = getLang();
 }
 document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); router(); });
+// Theme: follows the phone unless the user picked one here or on shareshelf.ee.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+function paintThemeColor() { document.getElementById('theme-color')?.setAttribute('content', isDark() ? '#100B22' : '#F1EDFF'); }
+document.getElementById('theme')?.addEventListener('click', () => {
+  const next = isDark() ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('ss-theme', next); } catch { /* private mode */ }
+  paintThemeColor();
+});
+darkQuery.addEventListener?.('change', paintThemeColor);
+paintThemeColor();
 applyShell();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
