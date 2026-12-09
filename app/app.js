@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=16';
-import { agreementHtml } from './agreement.js?v=16';
+import { t, getLang, setLang, locale } from './i18n.js?v=17';
+import { agreementHtml } from './agreement.js?v=17';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.5';
+const APP_VERSION = '2026-12-09.6';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -54,8 +54,12 @@ function toast(msg, isError = false) {
 }
 function fail(err, fallback = 'Something went wrong. Please try again.') {
   console.error(err);
-  toast(t(err?.message || fallback), true);
+  let msg = err?.message || fallback;
+  if (/OWNER_NOT_VERIFIED_BOOKING/.test(msg)) msg = 'The owner has not verified their identity yet, so this item cannot be booked.';
+  else if (/OWNER_NOT_VERIFIED/.test(msg)) msg = 'Verify your identity with Stripe first: Profile → Verification and payouts.';
+  toast(t(msg), true);
 }
+const verifiedBadge = (p) => p?.verified_at ? ` <span class="verified" title="${t('Identity verified by Stripe')}">✓ ${t('Verified')}</span>` : '';
 function setView(html) {
   view.innerHTML = html;
   view.focus({ preventScroll: true });
@@ -310,7 +314,7 @@ async function renderHome() {
     </div>
     <div id="list" class="items"><p class="muted">${t('Loading items…')}</p></div>`);
   const { data, error } = await sb.from('items')
-    .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name)')
+    .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name,verified_at)')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
   const first = data.map((i) => i.photo_paths[0]).filter(Boolean);
@@ -329,7 +333,7 @@ async function renderHome() {
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
       <a class="item-card" href="#/item/${i.id}">
         <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(t(i.category))}</div>
-        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : ''}</span></div>
+        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
       </a>`).join('')}</div>`;
   };
   draw();
@@ -345,7 +349,7 @@ async function renderHome() {
 // ---------- item page and booking ----------
 async function renderItem(id) {
   setView(`<p class="muted center pad">${t('Loading…')}</p>`);
-  const { data: it, error } = await sb.from('items').select('*, profiles(display_name)').eq('id', id).maybeSingle();
+  const { data: it, error } = await sb.from('items').select('*, profiles(display_name,verified_at)').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!it) { setView(`<div class="empty"><h3>${t('This item is no longer available')}</h3><a class="btn" href="#/">${t('Back to explore')}</a></div>`); return; }
   const [urls, rev] = await Promise.all([
@@ -364,7 +368,7 @@ async function renderItem(id) {
       <h1>${esc(it.title)}</h1>
       <p class="big-price">${eur(it.price_per_day)} <span>${t('per day')}</span></p>
     </div>
-    <div class="card owner"><span class="avatar" aria-hidden="true">${esc(initials(ownerName))}</span><div><b>${esc(ownerName)}</b><span class="meta">${t('Owner')} · ${avg ? `★ ${avg} (${ratings.length})` : t('no ratings yet')}</span></div></div>
+    <div class="card owner"><span class="avatar" aria-hidden="true">${esc(initials(ownerName))}</span><div><b>${esc(ownerName)}</b>${verifiedBadge(it.profiles)}<span class="meta">${t('Owner')} · ${avg ? `★ ${avg} (${ratings.length})` : t('no ratings yet')}</span></div></div>
     ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
     <div class="facts">
       <div class="fact"><span>${t('deposit')}</span><b>${eur(it.deposit)}</b></div>
@@ -374,7 +378,8 @@ async function renderItem(id) {
     ${mine ? `<div class="card stack">
       <p>${t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
       ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
-    </div>` : `
+    </div>` : !it.profiles?.verified_at ? `
+    <div class="card stack"><p>${t('This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.')}</p></div>` : `
     <form id="book" class="card stack">
       <h2>${t('Book it')}</h2>
       <div class="grid2">
@@ -387,6 +392,7 @@ async function renderItem(id) {
       <button class="btn block" id="send">${t('Send booking request')}</button>
       <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
+  if (!mine && !it.profiles?.verified_at) return;
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
     document.getElementById('own-delete')?.addEventListener('click', (e) => removeItem(it, e.currentTarget, () => { location.hash = '#/me'; }));
@@ -433,6 +439,16 @@ async function renderNew(editId = null) {
     if (error) throw error;
     if (!data || data.owner_id !== me.id || data.archived) { location.hash = '#/me'; return; }
     it = data; keep = [...it.photo_paths];
+  }
+  if (!it && !profile?.verified_at) {
+    setView(`<h1>${t('List an item')}</h1>
+      <div class="card stack">
+        <h2>${t('Verify your identity first')}</h2>
+        <p>${t('To keep rentals safe, only owners verified by Stripe can rent things out. Stripe checks your ID document and bank account once; it usually takes a few minutes. The same step turns on payouts to your bank.')}</p>
+        <button class="btn" id="verify-go">${t('Verify with Stripe')}</button>
+      </div>`);
+    document.getElementById('verify-go').addEventListener('click', (e) => startPayouts(e.currentTarget));
+    return;
   }
   setView(`
     ${it ? `<a class="link" href="#/item/${it.id}">${t('← Back to the listing')}</a>` : ''}
@@ -903,6 +919,7 @@ async function renderPayoutsReturn() {
   setView(`<p class="muted">${t('Checking your payout account…')}</p>`);
   try {
     const r = await pay('connect_status');
+    await loadProfile();
     if (r.status === 'active') toast(r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.'));
     else toast(t('Stripe is still checking your details. We will send your money as soon as it is done.'));
   } catch (err) { fail(err); }
@@ -910,13 +927,13 @@ async function renderPayoutsReturn() {
 }
 function payoutsCard(acc, waiting) {
   const wait = waiting > 0 ? `<p class="small"><b>${t('Waiting for you: {sum}', { sum: eur(waiting) })}</b></p>` : '';
-  if (!acc) return `<section class="card stack" id="payouts"><h2>${t('Payouts')}</h2>
-    <p class="muted small">${t('Get the rent for your items straight to your bank account. Stripe checks your ID and bank account once; it takes about 5 minutes.')}</p>${wait}
-    <button class="btn" data-pay="connect">${t('Set up payouts')}</button></section>`;
-  if (acc.status === 'active') return `<section class="card stack" id="payouts"><h2>${t('Payouts')} <span class="status completed">${t('On')}</span></h2>
+  if (!acc) return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')}</h2>
+    <p class="muted small">${t('To rent out your items, verify your identity with Stripe. Stripe checks your ID and bank account once; it usually takes a few minutes. Then the rent goes straight to your bank account.')}</p>${wait}
+    <button class="btn" data-pay="connect">${t('Verify with Stripe')}</button></section>`;
+  if (acc.status === 'active') return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')} <span class="status completed">${t('Verified')}</span></h2>
     <p class="muted small">${t('After each return check your share goes to your Stripe account, and Stripe sends it to your bank.')}</p>${wait}
     <div class="row"><button class="btn secondary" data-pay="dashboard">${t('Open Stripe')}</button>${waiting > 0 ? `<button class="btn secondary" data-pay="status">${t('Send waiting payouts')}</button>` : ''}</div></section>`;
-  return `<section class="card stack" id="payouts"><h2>${t('Payouts')} <span class="status requested">${t(acc.status === 'restricted' ? 'Needs info' : 'In review')}</span></h2>
+  return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')} <span class="status requested">${t(acc.status === 'restricted' ? 'Needs info' : 'In review')}</span></h2>
     <p class="muted small">${t(acc.status === 'restricted' ? 'Stripe needs more information before it can pay you.' : 'Stripe is checking your details, or some are still missing.')}</p>${wait}
     <div class="row"><button class="btn" data-pay="connect">${t('Continue setup')}</button><button class="btn secondary" data-pay="status">${t('Check status')}</button></div></section>`;
 }
@@ -928,6 +945,7 @@ async function onPayoutsAction(e) {
   try {
     if (act === 'dashboard') { const { url } = await pay('dashboard'); busy(btn, false); window.open(url, '_blank', 'noopener'); return; }
     const r = await pay('connect_status');
+    await loadProfile();
     toast(r.status === 'active' ? (r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.')) : t('Stripe is still checking your details. We will send your money as soon as it is done.'));
     renderMe();
   } catch (err) { busy(btn, false); fail(err); }
@@ -944,7 +962,7 @@ async function renderMe() {
   if (error) throw error;
   const avg = revs?.length ? (revs.reduce((s, r) => s + r.rating, 0) / revs.length).toFixed(1) : null;
   setView(`
-    <h1>${esc(profile?.display_name || t('Profile'))}</h1>
+    <h1>${esc(profile?.display_name || t('Profile'))}${verifiedBadge(profile)}</h1>
     <p class="muted">${esc(me.email)}${avg ? ` · ★ ${avg} (${revs.length})` : ''}</p>
     <form id="pf" class="card stack">
       <label class="field">${t('First name')}<input id="pn" maxlength="60" required value="${esc(profile?.display_name || '')}"></label>
@@ -974,6 +992,11 @@ async function renderMe() {
   view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
   view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => removeItem(byId[b.dataset.del], b, renderMe)));
   document.getElementById('payouts')?.addEventListener('click', onPayoutsAction);
+  // Stripe may have finished its check since the last visit: ask once, quietly.
+  if (acc && acc.status !== 'active' && !renderMe.checked) {
+    renderMe.checked = true;
+    pay('connect_status').then(async (r) => { if (r.status === 'active') { await loadProfile(); if (location.hash === '#/me') renderMe(); } }).catch(() => {});
+  }
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }
 

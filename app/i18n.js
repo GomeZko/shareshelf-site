@@ -157,6 +157,16 @@ const ET = {
   "Check status": "Kontrolli olekut",
   "Set up payouts first.": "Seadista esmalt väljamaksed.",
   "Your account has no email address.": "Sinu kontol pole e-posti aadressi.",
+  "The owner has not verified their identity yet, so this item cannot be booked.": "Omanik pole veel oma isikut kinnitanud, seega seda eset ei saa broneerida.",
+  "Verify your identity with Stripe first: Profile → Verification and payouts.": "Kinnita esmalt oma isik Stripe'is: Profiil → Kinnitamine ja väljamaksed.",
+  "Identity verified by Stripe": "Isik on Stripe'is kinnitatud",
+  "Verified": "Kinnitatud",
+  "This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.": "See omanik pole veel oma isikut Stripe'is kinnitanud, seega eset ei saa praegu broneerida.",
+  "Verify your identity first": "Kinnita esmalt oma isik",
+  "To keep rentals safe, only owners verified by Stripe can rent things out. Stripe checks your ID document and bank account once; it usually takes a few minutes. The same step turns on payouts to your bank.": "Turvalisuse huvides saavad asju välja rentida ainult Stripe'is kinnitatud omanikud. Stripe kontrollib ühe korra sinu isikut tõendavat dokumenti ja pangakontot; tavaliselt võtab see paar minutit. Sama samm lülitab sisse väljamaksed sinu pangakontole.",
+  "Verify with Stripe": "Kinnita Stripe'iga",
+  "Verification and payouts": "Kinnitamine ja väljamaksed",
+  "To rent out your items, verify your identity with Stripe. Stripe checks your ID and bank account once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Asjade väljarentimiseks kinnita oma isik Stripe'is. Stripe kontrollib ühe korra sinu isikut ja pangakontot; tavaliselt võtab see paar minutit. Seejärel läheb rendiraha otse sinu pangakontole.",
 };
 
 const RU = {
@@ -298,6 +308,16 @@ const RU = {
   "Check status": "Проверить статус",
   "Set up payouts first.": "Сначала настройте выплаты.",
   "Your account has no email address.": "У вашего аккаунта нет адреса почты.",
+  "The owner has not verified their identity yet, so this item cannot be booked.": "Владелец ещё не подтвердил личность, поэтому эту вещь нельзя забронировать.",
+  "Verify your identity with Stripe first: Profile → Verification and payouts.": "Сначала подтвердите личность через Stripe: Профиль → Проверка и выплаты.",
+  "Identity verified by Stripe": "Личность подтверждена Stripe",
+  "Verified": "Проверен",
+  "This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.": "Владелец ещё не подтвердил личность через Stripe, поэтому вещь пока нельзя забронировать.",
+  "Verify your identity first": "Сначала подтвердите личность",
+  "To keep rentals safe, only owners verified by Stripe can rent things out. Stripe checks your ID document and bank account once; it usually takes a few minutes. The same step turns on payouts to your bank.": "Чтобы аренда была безопасной, сдавать вещи могут только владельцы, проверенные Stripe. Stripe один раз проверит ваш документ и банковский счёт — обычно это занимает несколько минут. Этот же шаг включает выплаты на ваш счёт.",
+  "Verify with Stripe": "Пройти проверку Stripe",
+  "Verification and payouts": "Проверка и выплаты",
+  "To rent out your items, verify your identity with Stripe. Stripe checks your ID and bank account once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Чтобы сдавать вещи, подтвердите личность через Stripe. Stripe один раз проверит ваш документ и банковский счёт — обычно это несколько минут. После этого деньги за аренду будут приходить прямо на ваш счёт.",
 };
 
 const DICT = { et: ET, ru: RU };

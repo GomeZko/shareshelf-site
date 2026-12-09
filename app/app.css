@@ -127,6 +127,7 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size
 .status.confirmed{background:var(--lilac);color:var(--on-bright)}
 .status.picked_up,.status.completed{background:var(--mint);color:var(--on-bright)}
 .status.declined,.status.cancelled{background:var(--no-bg)}
+.verified{display:inline-block;vertical-align:middle;font-family:var(--body);font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;border:1.5px solid var(--line);background:var(--mint);color:var(--on-bright);margin-left:6px;white-space:nowrap}
 .status.pay-authorized,.status.pay-captured{background:var(--mint);color:var(--on-bright)}
 .status.pay-released{background:var(--surface);color:var(--muted);border-color:var(--muted)}
 .status.pay-failed{background:var(--coral);color:#fff}
