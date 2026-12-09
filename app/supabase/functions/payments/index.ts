@@ -271,7 +271,7 @@ async function connect(user: any, returnUrl: string) {
   }
   const link = await stripeV2('POST', 'core/account_links', {
     account: acc.stripe_account_id,
-    use_case: { type: 'account_onboarding', account_onboarding: { configurations: ['recipient'], return_url: `${returnUrl}#/payouts`, refresh_url: `${returnUrl}#/payouts/refresh` } },
+    use_case: { type: 'account_onboarding', account_onboarding: { return_url: `${returnUrl}#/payouts`, refresh_url: `${returnUrl}#/payouts/refresh` } },
   });
   return json({ url: link.url });
 }
