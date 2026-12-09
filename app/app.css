@@ -158,7 +158,8 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size
 .dock a[aria-current="page"]{background:var(--sun);color:var(--on-bright);gap:8px}
 .dock a[aria-current="page"] span:not(.tab-badge){max-width:140px}
 .tabs svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.fab{pointer-events:auto;position:absolute;right:max(16px,calc(50% - 344px));bottom:66px;width:56px;height:56px;border-radius:50%;background:var(--coral);border:var(--bw) solid var(--line);box-shadow:var(--lift);display:grid;place-items:center;transition:transform .08s,box-shadow .08s}
+.fab{pointer-events:auto;position:absolute;right:max(16px,calc(50% - 344px));bottom:66px;width:56px;height:56px;border-radius:50%;background:var(--coral);border:var(--bw) solid var(--line);box-shadow:var(--lift);display:grid;place-items:center;transition:transform .25s ease,box-shadow .08s,opacity .2s}
+.tabs.fab-away .fab{transform:translateY(70px) scale(.5);opacity:0;pointer-events:none}
 .fab svg{width:26px;height:26px;stroke:#fff;stroke-width:2.6}
 .fab:active{transform:translateY(3px);box-shadow:0 1px 0 var(--shadow)}
 .tabs.no-fab .fab{display:none}
@@ -292,4 +293,4 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size
 .skel-booking{display:flex;flex-direction:column;gap:14px}
 .skel-booking .row .skel.line{flex:1}
 @keyframes skel{from{opacity:.55}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){.skel,.track li.fresh,.stamp{animation:none}.track li.fresh{background-size:100% 100%}.dock a,.dock a span{transition:none}}
+@media (prefers-reduced-motion:reduce){.skel,.track li.fresh,.stamp{animation:none}.track li.fresh{background-size:100% 100%}.dock a,.dock a span,.fab{transition:none}}

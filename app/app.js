@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=19';
-import { agreementHtml } from './agreement.js?v=19';
+import { t, getLang, setLang, locale } from './i18n.js?v=20';
+import { agreementHtml } from './agreement.js?v=20';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.8';
+const APP_VERSION = '2026-12-09.9';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -1172,6 +1172,15 @@ function applyShell() {
   if (sel) sel.value = getLang();
 }
 document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); saveLang(); router(); });
+// The round "+" steps aside while you scroll down through content and comes back when you scroll up.
+let lastY = 0;
+addEventListener('scroll', () => {
+  const y = scrollY;
+  if (Math.abs(y - lastY) < 8) return;
+  tabs.classList.toggle('fab-away', y > lastY && y > 80);
+  lastY = y;
+}, { passive: true });
+addEventListener('hashchange', () => { tabs.classList.remove('fab-away'); lastY = 0; });
 // Theme: follows the phone unless the user picked one here or on shareshelf.ee.
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (document.documentElement.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
