@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=17';
-import { agreementHtml } from './agreement.js?v=17';
+import { t, getLang, setLang, locale } from './i18n.js?v=18';
+import { agreementHtml } from './agreement.js?v=18';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.6';
+const APP_VERSION = '2026-12-09.7';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -205,6 +205,7 @@ async function toggleItem(item, after) {
 const routes = [
   [/^\/$/, renderHome],
   [/^\/login$/, renderLogin],
+  [/^\/welcome$/, renderWelcome],
   [/^\/item\/([\w-]+)$/, renderItem],
   [/^\/new$/, () => renderNew()],
   [/^\/edit\/([\w-]+)$/, (id) => renderNew(id)],
@@ -220,7 +221,7 @@ const routes = [
 ];
 async function router() {
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
-  if (!me && path !== '/login') { location.hash = '#/login'; return; }
+  if (!me && path !== '/login' && path !== '/welcome') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
   const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts)/.test(path) ? 'me' : 'home';
@@ -238,6 +239,7 @@ async function router() {
 // ---------- login ----------
 async function renderLogin() {
   if (me) { location.hash = '#/'; return; }
+  if (!seenWelcome()) { location.hash = '#/welcome'; return; }
   setView(`
     <section class="hero-login">
       <h1>${t('Rent it. Use it. Return it.')}</h1>
@@ -258,6 +260,7 @@ async function renderLogin() {
       <label class="field">${t('Password')}<input id="pw" type="password" autocomplete="current-password" minlength="6" required><small>${t('At least 6 characters.')}</small></label>
       <button class="btn block" id="go">${t('Sign in')}</button>
     </form>
+    <p class="muted small center"><a href="#/welcome">${t('How ShareShelf works')}</a></p>
     <p class="muted small center">${t('ShareShelf pilot. Read our <a href="../terms.html">terms</a> and <a href="../privacy.html">privacy notice</a>.')}</p>`);
   let mode = 'in';
   const setMode = (m) => {
@@ -301,6 +304,66 @@ async function renderLogin() {
       }
     } catch (err) { fail(err); } finally { busy(btn, false); }
   });
+}
+
+// ---------- first-run walkthrough ----------
+// One rental tag travels through the five steps and collects a stamp on each slide.
+const seenWelcome = () => { try { return localStorage.getItem('ss-onboarded') === '1'; } catch { return true; } };
+const WELCOME = [
+  { h: 'Borrow from your neighbours', p: 'Find tools, tents, cameras and more a few streets away. You pay per day, not the full price.' },
+  { h: 'Book, then pay on pickup day', p: 'The owner confirms your dates. On pickup day you pay the rent by card. The deposit is only held on your card, not charged.' },
+  { h: 'Check the item together', p: 'Meet the owner, tick the checklist and take a few photos. It records the condition for both of you.' },
+  { h: 'Return it, get the hold back', p: 'The owner checks the item and closes the rental. The deposit hold is released and you rate each other.' },
+  { h: 'Rent out what you rarely use', p: 'Verify your identity with Stripe once, list an item, and the rent goes straight to your bank account.' },
+];
+const TENT_SVG = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M10 70 60 10l50 60z" fill="var(--brand)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M60 10 46 70h28z" fill="var(--sun)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M4 70h112" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/></svg>`;
+function tagBody(step) {
+  const line = (a, b) => `<div class="tag-line"><span>${a}</span><b>${b}</b></div>`;
+  const tick = (a) => `<div class="tag-check"><span aria-hidden="true">✓</span>${a}</div>`;
+  if (step === 0) return line(t('Deposit'), eur(30)) + line(t('Distance'), t('{m} m away', { m: 350 }));
+  if (step === 1) return line(t('Rent, 2 days'), eur(16)) + line(t('Deposit held'), eur(30)) + `<i class="stamp">${t('Paid')}</i>`;
+  if (step === 2) return tick(t('The item works')) + tick(t('All parts and accessories are there')) + tick(t('Photos taken'));
+  if (step === 3) return line(t('Deposit hold'), t('released')) + line(t('Your rating'), '★★★★★') + `<i class="stamp">${t('Returned')}</i>`;
+  return line(t('You earn'), eur(16)) + line(t('Paid to'), t('your bank')) + `<i class="stamp mint">✓ ${t('Verified')}</i>`;
+}
+async function renderWelcome() {
+  let step = 0;
+  setView(`<section class="welcome" aria-roledescription="carousel" aria-label="${t('How ShareShelf works')}">
+    <div class="welcome-top"><span class="muted small" id="w-count"></span><button class="link" id="w-skip">${t('Skip')}</button></div>
+    <div class="tag-stage"><article class="tag" id="w-tag" aria-hidden="true">
+      <span class="tag-hole"></span>
+      <div class="tag-pic">${TENT_SVG}</div>
+      <div class="tag-head"><b>${t('Tent for 4')}</b><span class="tag-price">${eur(8)} <small>${t('per day')}</small></span></div>
+      <div class="tag-body" id="w-body"></div>
+    </article></div>
+    <div class="welcome-text" aria-live="polite"><h1 id="w-h"></h1><p id="w-p"></p></div>
+    <div class="dots" role="tablist">${WELCOME.map((_, i) => `<button role="tab" data-i="${i}" aria-label="${t('Step {n} of {total}', { n: i + 1, total: WELCOME.length })}"></button>`).join('')}</div>
+    <button class="btn block" id="w-next"></button>
+  </section>`);
+  const done = () => { try { localStorage.setItem('ss-onboarded', '1'); } catch { /* private mode */ } location.hash = me ? '#/' : '#/login'; };
+  const show = (i) => {
+    step = Math.max(0, Math.min(WELCOME.length - 1, i));
+    const tag = document.getElementById('w-tag'); if (!tag) return;
+    tag.dataset.step = step;
+    document.getElementById('w-body').innerHTML = tagBody(step);
+    document.getElementById('w-h').textContent = t(WELCOME[step].h);
+    document.getElementById('w-p').textContent = t(WELCOME[step].p);
+    document.getElementById('w-count').textContent = t('Step {n} of {total}', { n: step + 1, total: WELCOME.length });
+    document.querySelectorAll('.dots button').forEach((b, k) => b.setAttribute('aria-selected', k === step));
+    const last = step === WELCOME.length - 1;
+    document.getElementById('w-next').textContent = t(last ? (me ? 'Got it' : 'Get started') : 'Next');
+    document.getElementById('w-skip').hidden = last;
+  };
+  show(0);
+  document.getElementById('w-next').onclick = () => (step === WELCOME.length - 1 ? done() : show(step + 1));
+  document.getElementById('w-skip').onclick = done;
+  view.querySelector('.dots').addEventListener('click', (e) => { if (e.target.dataset.i) show(Number(e.target.dataset.i)); });
+  // swipe and arrow keys
+  const stage = view.querySelector('.welcome');
+  let x0 = null;
+  stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+  stage.addEventListener('pointerup', (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 50) show(step + (e.clientX < x0 ? 1 : -1)); x0 = null; });
+  stage.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(step + 1); if (e.key === 'ArrowLeft') show(step - 1); });
 }
 
 // ---------- explore ----------
@@ -608,6 +671,7 @@ function bookingCard(b, urlOf, reviewed) {
   const agreeLink = b.status === 'declined' ? '' : `<a class="btn secondary" href="#/agreement/${b.id}">${t('Agreement')}</a>`;
   const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">${t('Chat')}${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
   return `<article class="card booking">
+    ${progressTrack(b)}
     <div class="head">
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
       <div class="stack" style="gap:2px;min-width:0">
@@ -616,9 +680,20 @@ function bookingCard(b, urlOf, reviewed) {
         <span class="meta">${t(owner ? 'Renter' : 'Owner')}: ${esc(other || t('ShareShelf user'))}</span>
       </div>
     </div>
-    <div class="row"><span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span>${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${t(PAY_TEXT[b.payment_status])}</span>` : ''}</div>
+    <div class="row">${['declined', 'cancelled'].includes(b.status) ? `<span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span>` : ''}${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${t(PAY_TEXT[b.payment_status])}</span>` : ''}</div>
     ${notes}${hint}<div class="row">${chatBtn}${agreeLink}${actions}</div>
   </article>`;
+}
+// Where a rental is: the same five steps as the walkthrough.
+const STEPS = ['Requested', 'Confirmed', 'Paid', 'In use', 'Returned'];
+function progressTrack(b) {
+  if (['declined', 'cancelled'].includes(b.status)) return '';
+  const i = b.status === 'requested' ? 0 : b.status === 'confirmed' ? (['authorized', 'captured'].includes(b.payment_status) ? 2 : 1)
+    : b.status === 'picked_up' ? 3 : 4;
+  return `<div class="track" role="img" aria-label="${t('Step {n} of {total}', { n: i + 1, total: STEPS.length })}: ${t(STEPS[i])}">
+    <ol>${STEPS.map((_, k) => `<li class="${k < i || b.status === 'completed' ? 'done' : k === i ? 'now' : ''}"></li>`).join('')}</ol>
+    <span><b>${t(STEPS[i])}</b> · ${t('step {n} of {total}', { n: i + 1, total: STEPS.length })}</span>
+  </div>`;
 }
 async function onBookingAction(e) {
   const el = e.target.closest('[data-act]');
