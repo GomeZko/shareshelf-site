@@ -2,12 +2,12 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=22';
-import { agreementHtml } from './agreement.js?v=22';
-import { statsHtml } from './pilot.js?v=22';
+import { t, getLang, setLang, locale } from './i18n.js?v=23';
+import { agreementHtml } from './agreement.js?v=23';
+import { statsHtml } from './pilot.js?v=23';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.11';
+const APP_VERSION = '2026-12-09.12';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -148,6 +148,19 @@ async function uploadPhotos(bucket, prefix, files) {
     paths.push(path);
   }
   return paths;
+}
+
+// Invite links: shareshelf.ee/app/?ref=<first 8 characters of the inviter's id>.
+const inviteUrl = (hash = '') => `https://shareshelf.ee/app/?ref=${me.id.slice(0, 8)}${hash}`;
+async function shareLink(url, text) {
+  if (navigator.share) { try { await navigator.share({ title: 'ShareShelf', text, url }); return; } catch (err) { if (err?.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast(t('Link copied.')); } catch { prompt('', url); }
+}
+// A new account remembers who invited it (once, checked by the database).
+async function claimReferral() {
+  let code = null;
+  try { code = localStorage.getItem('ss-ref'); localStorage.removeItem('ss-ref'); } catch { return; }
+  if (code && /^[0-9a-f]{8}$/.test(code) && !me.id.startsWith(code)) await sb.rpc('set_referrer', { p_code: code }).catch(() => {});
 }
 
 // Email notification: ask the notify Edge Function to email the other person. Never blocks the app.
@@ -529,6 +542,7 @@ async function renderItem(id) {
       <h1>${esc(it.title)}</h1>
       <p class="big-price">${eur(it.price_per_day)} <span>${t('per day')}</span></p>
     </div>
+    <button class="btn secondary" id="share-item" style="align-self:flex-start">${t('Share this item')}</button>
     <div class="card owner"><span class="avatar" aria-hidden="true">${esc(initials(ownerName))}</span><div><b>${esc(ownerName)}</b>${verifiedBadge(it.profiles)}<span class="meta">${t('Owner')} · ${avg ? `★ ${avg} (${ratings.length})` : t('no ratings yet')}</span></div></div>
     ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
     <div class="facts">
@@ -554,6 +568,7 @@ async function renderItem(id) {
       <button class="btn block" id="send">${t('Send booking request')}</button>
       <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
+  document.getElementById('share-item').onclick = () => shareLink(inviteUrl(`#/item/${it.id}`), `${it.title}, ${t('{price} / day', { price: eur(it.price_per_day) })}. ShareShelf, Tallinn`);
   if (!mine && !it.profiles?.verified_at) return;
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
@@ -1161,12 +1176,13 @@ async function onPayoutsAction(e) {
 }
 
 async function renderMe() {
-  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }] = await Promise.all([
+  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }, { count: invited }] = await Promise.all([
     sb.from('items').select('id,title,price_per_day,is_active,photo_paths').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
     sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
     sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
     sb.from('team_members').select('user_id').eq('user_id', me.id).maybeSingle(),
+    sb.from('profiles').select('id', { count: 'exact', head: true }).eq('referred_by', me.id),
   ]);
   const waiting = (pend || []).reduce((s, p) => s + Number(p.amount), 0);
   if (error) throw error;
@@ -1181,6 +1197,9 @@ async function renderMe() {
       <button class="btn secondary" id="ps">${t('Save profile')}</button>
     </form>
     ${payoutsCard(acc, waiting)}
+    <section class="card stack" id="invite"><h2>${t('Invite friends')}</h2>
+      <p class="muted small">${t('Every neighbour who joins makes the catalogue bigger. Send your link to your building chat, class or friends.')}${invited ? ' <b>' + t('{n} joined with your link.', { n: invited }) + '</b>' : ''}</p>
+      <button class="btn" id="inv-go">${t('Share your invite link')}</button></section>
     ${team ? `<a class="card spread pilot-link" href="#/pilot"><b>${t('Pilot dashboard')}</b><span aria-hidden="true">›</span></a>` : ''}
     <section class="stack">
       <h2>${t('Your items')}</h2>
@@ -1203,6 +1222,7 @@ async function renderMe() {
   view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
   view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => removeItem(byId[b.dataset.del], b, renderMe)));
   document.getElementById('payouts')?.addEventListener('click', onPayoutsAction);
+  document.getElementById('inv-go').onclick = () => shareLink(inviteUrl(), t('Rent everyday things from neighbours in Tallinn. Join me on ShareShelf.'));
   // Stripe may have finished its check since the last visit: ask once, quietly.
   if (acc && acc.status !== 'active' && !renderMe.checked) {
     renderMe.checked = true;
@@ -1216,6 +1236,7 @@ async function loadProfile() {
   const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   profile = data;
   saveLang();
+  claimReferral();
 }
 // Emails go out in the language the person uses the app in.
 function saveLang() {
@@ -1232,6 +1253,11 @@ async function start() {
   const { data: { session } } = await sb.auth.getSession();
   me = session?.user || null;
   const q = new URLSearchParams(location.search);
+  if (q.get('ref')) {
+    try { localStorage.setItem('ss-ref', q.get('ref')); } catch { /* private mode */ }
+    q.delete('ref');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
   if (q.has('code') || q.has('error')) {
     if (q.get('error_description')) toast(q.get('error_description'), true);
     history.replaceState(null, '', location.pathname + '#/');

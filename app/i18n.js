@@ -265,6 +265,14 @@ const ET = {
   "Wrong email or password.": "Vale e-post või parool.",
   "This account is not on the team list.": "Seda kontot pole meeskonna nimekirjas.",
   "Updated {time}. Refreshes every minute.": "Uuendatud {time}. Uueneb iga minuti järel.",
+  "Link copied.": "Link kopeeritud.",
+  "Invite friends": "Kutsu sõpru",
+  "Every neighbour who joins makes the catalogue bigger. Send your link to your building chat, class or friends.": "Iga liituv naaber teeb kataloogi suuremaks. Saada oma link maja vestlusesse, kursusele või sõpradele.",
+  "{n} joined with your link.": "Sinu lingiga liitus {n}.",
+  "Share your invite link": "Jaga oma kutselinki",
+  "Rent everyday things from neighbours in Tallinn. Join me on ShareShelf.": "Rendi igapäevaseid asju naabritelt Tallinnas. Liitu minuga ShareShelfis.",
+  "Share this item": "Jaga seda eset",
+  "Joined via invite": "Liitus kutse kaudu",
 };
 
 const RU = {
@@ -514,6 +522,14 @@ const RU = {
   "Wrong email or password.": "Неверная почта или пароль.",
   "This account is not on the team list.": "Этого аккаунта нет в списке команды.",
   "Updated {time}. Refreshes every minute.": "Обновлено в {time}. Обновляется каждую минуту.",
+  "Link copied.": "Ссылка скопирована.",
+  "Invite friends": "Пригласить друзей",
+  "Every neighbour who joins makes the catalogue bigger. Send your link to your building chat, class or friends.": "Каждый сосед, который присоединяется, делает каталог больше. Отправьте ссылку в чат дома, группе или друзьям.",
+  "{n} joined with your link.": "По вашей ссылке присоединились: {n}.",
+  "Share your invite link": "Поделиться ссылкой",
+  "Rent everyday things from neighbours in Tallinn. Join me on ShareShelf.": "Бери вещи в аренду у соседей в Таллинне. Присоединяйся ко мне в ShareShelf.",
+  "Share this item": "Поделиться вещью",
+  "Joined via invite": "Пришли по приглашению",
 };
 
 const DICT = { et: ET, ru: RU };

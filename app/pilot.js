@@ -1,5 +1,5 @@
 // Pilot dashboard markup, shared by the app (#/pilot) and the team page (admin.html).
-import { t, locale } from './i18n.js?v=22';
+import { t, locale } from './i18n.js?v=23';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
@@ -15,6 +15,7 @@ export function statsHtml(s) {
       ${tile(t('Verified owners'), n(s.verified))}
       ${tile(t('Active listings'), n(s.items), t('from {n} owners', { n: s.owners }))}
       ${tile(t('Open requests'), n(s.wanted_open), t('{n} found', { n: s.wanted_found }))}
+      ${tile(t('Joined via invite'), n(s.referred ?? 0))}
     </div></section>
     <section class="stack"><h2>${t('Rentals')}</h2><div class="metrics">
       ${tile(t('Booking requests'), n(s.requests))}

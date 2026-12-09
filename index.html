@@ -228,6 +228,10 @@ input[type=range]{width:100%;accent-color:var(--pine);height:28px}
 @media (max-width:860px){.bento{grid-template-columns:1fr 1fr}.c-a{grid-column:span 2;grid-row:auto}.c-b,.c-c,.c-d,.c-e,.c-f{grid-column:span 1}}
 @media (max-width:560px){.bento{grid-template-columns:1fr}.c-a,.c-b,.c-c,.c-d,.c-e,.c-f{grid-column:auto}}
 
+/* share row */
+.share-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.share-row a,.share-row button{font:700 15px var(--body, inherit);color:#fff;background:transparent;border:2px solid rgba(255,255,255,.7);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none}
+.share-row a:hover,.share-row button:hover{background:rgba(255,255,255,.12)}
 /* waitlist */
 .waitlist{background:#5B2EFF;color:#fff;border-block:2px solid #160F33;position:relative;overflow:hidden}
 .waitlist::after{content:"RENT IT · USE IT · RETURN IT · ";position:absolute;bottom:-.18em;left:0;white-space:nowrap;font:800 clamp(80px,14vw,200px)/1 var(--display);letter-spacing:-.05em;color:rgba(255,255,255,.08);pointer-events:none}
@@ -342,12 +346,12 @@ main,footer{transition:opacity .2s ease}
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <span class="pill"><span class="dot"></span><span data-i18n="hero.pill">Pilot launching in Tallinn</span></span>
+      <span class="pill"><span class="dot"></span><span data-i18n="hero.pill">Pilot live in Tallinn</span></span>
       <h1><span data-i18n="hero.h1a">Why buy a</span> <span class="swap" id="swap"><span>drill</span></span><br><span data-i18n="hero.h1b">you'll use once?</span></h1>
       <p class="lede" data-i18n="hero.lead">Rent everyday things from neighbours a few streets away. A drill for an evening, a tent for the weekend, a camera for a project. Owners earn from gear that sits idle.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="app/"><span data-i18n="hero.app">Try the app</span> <span class="arr">→</span></a>
-        <a class="btn btn-ghost" href="#waitlist" data-i18n="hero.cta">Get early access</a>
+        <a class="btn btn-ghost" href="app/#/new" data-i18n="hero.cta">List your item</a>
       </div>
       <div class="proof">
         <div class="faces">
@@ -497,21 +501,28 @@ main,footer{transition:opacity .2s ease}
   </div>
 </section>
 
-<section class="waitlist" id="waitlist">
+<section class="waitlist" id="share">
+  <span id="waitlist"></span>
   <div class="wrap wl">
     <div class="rv">
-      <span class="eyebrow" data-i18n="wl.eyebrow">Early access</span>
-      <h2 data-i18n="wl.h2">Be first on the shelf.</h2>
-      <p data-i18n="wl.p">We open Tallinn district by district. Join the waitlist and we'll invite you as soon as your area goes live.</p>
+      <span class="eyebrow" data-i18n="sh.eyebrow">Spread the word</span>
+      <h2 data-i18n="sh.h2">Every neighbour makes the shelf bigger.</h2>
+      <p data-i18n="sh.p">ShareShelf works when people nearby join. Send the link to your building chat, your class or your friends.</p>
       <div class="wl-cta">
-        <a class="btn btn-primary btn-sun" data-wait href="https://forms.gle/hRL43Rk2SbrB9vVY9" target="_blank" rel="noopener"><span data-i18n="wl.btn">Join the waitlist</span> <span class="arr">→</span></a>
-        <small data-i18n="wl.note">3-minute survey, email at the end. <a href="privacy.html">Privacy notice</a></small>
+        <button type="button" class="btn btn-primary btn-sun" data-share><span data-i18n="sh.btn">Share ShareShelf</span> <span class="arr">→</span></button>
+        <div class="share-row">
+          <a data-share-to="wa" target="_blank" rel="noopener">WhatsApp</a>
+          <a data-share-to="tg" target="_blank" rel="noopener">Telegram</a>
+          <a data-share-to="fb" target="_blank" rel="noopener">Facebook</a>
+          <button type="button" data-copy data-i18n="sh.copy">Copy link</button>
+        </div>
+        <small><span data-i18n="sh.note">Want to help us more? Take our 3-minute survey.</span> <a data-wait href="https://forms.gle/hRL43Rk2SbrB9vVY9" target="_blank" rel="noopener" data-i18n="sh.survey">Open the survey</a></small>
       </div>
     </div>
     <div class="perks rv">
-      <div class="perk"><span class="ic">📍</span><div><b data-i18n="wl.h_1">First access in your area</b><span data-i18n="wl.p_1">Waitlist members get invited first.</span></div></div>
-      <div class="perk"><span class="ic">🏅</span><div><b data-i18n="wl.h_2">Founding member badge</b><span data-i18n="wl.p_2">Shows you were with us from day one.</span></div></div>
-      <div class="perk"><span class="ic">✉️</span><div><b data-i18n="wl.h_3">Launch updates only</b><span data-i18n="wl.p_3">Pilot news and launch date. No spam.</span></div></div>
+      <div class="perk"><span class="ic">🏠</span><div><b data-i18n="sh.h_1">Post it in your building chat</b><span data-i18n="sh.p_1">Neighbours are the closest owners and renters.</span></div></div>
+      <div class="perk"><span class="ic">🎓</span><div><b data-i18n="sh.h_2">Share it with your class or club</b><span data-i18n="sh.p_2">Students rent most, and lend gear they rarely use.</span></div></div>
+      <div class="perk"><span class="ic">🧰</span><div><b data-i18n="sh.h_3">List one thing you rarely use</b><span data-i18n="sh.p_3">A drill, a tent or a camera is a good start.</span></div></div>
     </div>
   </div>
 </section>
@@ -596,6 +607,27 @@ main,footer{transition:opacity .2s ease}
   const $ = id => document.getElementById(id);
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 
+  /* ---------- share ---------- */
+  const SHARE_URL = 'https://shareshelf.ee/';
+  const shareText = () => (T[document.documentElement.lang] || {})['sh.text'] || 'ShareShelf: rent everyday things from neighbours in Tallinn. Rent it. Use it. Return it.';
+  function wireShare() {
+    const u = encodeURIComponent(SHARE_URL), tx = encodeURIComponent(shareText());
+    const links = { wa: 'https://wa.me/?text=' + tx + '%20' + u, tg: 'https://t.me/share/url?url=' + u + '&text=' + tx, fb: 'https://www.facebook.com/sharer/sharer.php?u=' + u };
+    document.querySelectorAll('[data-share-to]').forEach(a => { a.href = links[a.dataset.shareTo]; });
+  }
+  async function copyLink(btn) {
+    try { await navigator.clipboard.writeText(SHARE_URL); } catch (e) { prompt('', SHARE_URL); return; }
+    const old = btn.innerHTML; btn.textContent = (T[document.documentElement.lang] || {})['sh.copied'] || 'Link copied';
+    setTimeout(() => { btn.innerHTML = old; }, 2000);
+  }
+  document.addEventListener('click', async (e) => {
+    const s = e.target.closest('[data-share]'), c = e.target.closest('[data-copy]');
+    if (c) return copyLink(c);
+    if (!s) return;
+    if (navigator.share) { try { await navigator.share({ title: 'ShareShelf', text: shareText(), url: SHARE_URL }); } catch (err) { /* closed */ } }
+    else copyLink(s);
+  });
+
   /* ---------- translations ---------- */
   const FORMS = {
     en: 'https://forms.gle/hRL43Rk2SbrB9vVY9',
@@ -606,10 +638,10 @@ main,footer{transition:opacity .2s ease}
   const T = {
     et: {
       'nav.how':'Kuidas see töötab','nav.proto':'Prototüüp','nav.trust':'Usaldus','nav.partners':'Partnerid','nav.team':'Meeskond','nav.faq':'KKK','nav.cta':'Ava rakendus','hero.app':'Proovi rakendust','foot.app':'Rakendus',
-      'hero.pill':'Pilootprojekt algab Tallinnas',
+      'hero.pill':'Pilootprojekt käib Tallinnas',
       'hero.h1a':'Milleks osta','hero.h1b':'mida kasutad vaid korra?',
       'hero.lead':'Rendi igapäevaseid asju naabritelt paari tänava kauguselt. Trell üheks õhtuks, telk nädalavahetuseks, kaamera projektiks. Omanikud teenivad asjadega, mis muidu seisavad kasutult.',
-      'hero.cta':'Saa varajane ligipääs','hero.proto':'Vaata prototüüpi',
+      'hero.cta':'Lisa oma ese','hero.proto':'Vaata prototüüpi',
       'hero.proof':'Loodud Tallinnas <b>EUASi tudengite</b> poolt · SFF START',
       'tag.camping':'Matkamine','tag.tent':'4-kohaline telk','tag.day':'/ päev','tag.photo':'Foto','tag.camera':'Hübriidkaamera',
       'tag.cat':'Tööriistad','tag.verified':'Kinnitatud omanik','tag.title':'Akutrell koos otsikutega',
@@ -644,6 +676,7 @@ main,footer{transition:opacity .2s ease}
       'trust.h_4':'Vastastikused hinnangud','trust.p_4':'Rentijad ja omanikud hindavad teineteist pärast iga renti.',
       'trust.h_5':'Asjad kuni 500 €','trust.p_5':'Alguses on asja väärtusel ülempiir, et risk jääks väikseks.',
       'trust.h_6':'Abi vaidluste korral','trust.p_6':'Kui midagi läheb valesti, aitab meie meeskond mõlemal poolel õiglase lahenduseni jõuda.',
+      'sh.eyebrow':'Jaga sõna','sh.h2':'Iga naaber teeb riiuli suuremaks.','sh.p':'ShareShelf töötab, kui lähedal olevad inimesed liituvad. Saada link oma maja vestlusesse, kursusele või sõpradele.','sh.btn':'Jaga ShareShelfi','sh.copy':'Kopeeri link','sh.copied':'Link kopeeritud','sh.note':'Tahad veel aidata? Vasta meie 3-minutilisele küsitlusele.','sh.survey':'Ava küsitlus','sh.h_1':'Postita oma maja vestlusesse','sh.p_1':'Naabrid on kõige lähemad omanikud ja rentijad.','sh.h_2':'Jaga kursuse või klubiga','sh.p_2':'Tudengid rendivad kõige rohkem ja laenavad harva kasutatavat varustust.','sh.h_3':'Lisa üks asi, mida harva kasutad','sh.p_3':'Trell, telk või kaamera on hea algus.','sh.text':'ShareShelf: rendi igapäevaseid asju naabritelt Tallinnas. Rendi. Kasuta. Tagasta.',
       'wl.eyebrow':'Varajane ligipääs','wl.h2':'Ole riiulil esimene.',
       'wl.p':'Avame Tallinna linnaosa kaupa. Liitu ootenimekirjaga ja saad kutse kohe, kui sinu piirkond avatakse.',
       'wl.btn':'Liitu ootenimekirjaga','wl.note':'3-minutiline küsitlus, e-post lõpus. '+PRIV+'Privaatsusteade</a>',
@@ -666,17 +699,17 @@ main,footer{transition:opacity .2s ease}
       'faq.q4':'Kes saab rentida ja välja laenata?','faq.a4':'Iga vähemalt 18-aastane, kes kinnitab oma isiku. Kinnitatud kasutajad ja vastastikused hinnangud hoiavad kogukonna turvalisena.',
       'faq.q5':'Mida saan välja panna?','faq.a5':'Igapäevased asjad väärtusega kuni 500 €: tööriistad, matka- ja spordivarustus, kaamerad, peotehnika ja muu. Ohtlikud või ebaseaduslikud asjad ei ole lubatud.',
       'faq.q6':'Kuidas toimub üleandmine ja tagastamine?','faq.a6':'Lepite vestluses kokku aja ja koha, kohtute omanikuga ja kontrollite asja koos. Tagastamisel vajutab omanik „Vastu võetud“ ja rent lõpeb.',
-      'faq.q7':'Millal ja kus ShareShelf käivitub?','faq.a7':'Alustame piloodiga Tallinnas. Liitu ootenimekirjaga, et saada kutse kohe, kui sinu piirkond avatakse.',
+      'faq.q7':'Millal ja kus ShareShelf käivitub?','faq.a7':'Pilootprojekt käib juba Tallinnas. Ava rakendus, lisa ese või küsi seda, mida vajad.',
       'faq.q8':'Kas rakendus on olemas?','faq.a8':'Veel mitte. Meie klikitavat prototüüpi saad proovida juba täna. See töötab telefoni brauseris, nii et midagi pole vaja installida.',
       'foot.h2':'Rendi. Kasuta.<br><em>Tagasta.</em>','foot.survey':'Aita ShareShelfi kujundada, vasta 3-minutilisele küsitlusele:',
       'foot.loc':'© ShareShelf · Tallinn, Eesti · Varsti tulekul','foot.privacy':'Privaatsusteade','foot.terms':'Tingimused','foot.agreement':'Rendileping'
     },
     ru: {
       'nav.how':'Как это работает','nav.proto':'Прототип','nav.trust':'Доверие','nav.partners':'Партнёрам','nav.team':'Команда','nav.faq':'Вопросы','nav.cta':'Открыть приложение','hero.app':'Попробовать приложение','foot.app':'Приложение',
-      'hero.pill':'Пилот стартует в Таллинне',
+      'hero.pill':'Пилот уже работает в Таллинне',
       'hero.h1a':'Зачем покупать','hero.h1b':'ради одного раза?',
       'hero.lead':'Бери в аренду повседневные вещи у соседей в паре улиц от тебя. Дрель на вечер, палатку на выходные, камеру для проекта. Владельцы зарабатывают на вещах, которые обычно просто лежат.',
-      'hero.cta':'Получить ранний доступ','hero.proto':'Посмотреть прототип',
+      'hero.cta':'Сдать свою вещь','hero.proto':'Посмотреть прототип',
       'hero.proof':'Создано в Таллинне <b>командой студентов EUAS</b> · SFF START',
       'tag.camping':'Туризм','tag.tent':'Палатка на 4 места','tag.day':'/ день','tag.photo':'Фото','tag.camera':'Беззеркальная камера',
       'tag.cat':'Инструменты','tag.verified':'Проверенный владелец','tag.title':'Аккумуляторная дрель с насадками',
@@ -711,6 +744,7 @@ main,footer{transition:opacity .2s ease}
       'trust.h_4':'Взаимные оценки','trust.p_4':'Арендаторы и владельцы оценивают друг друга после каждой аренды.',
       'trust.h_5':'Вещи до 500 €','trust.p_5':'На старте стоимость вещи ограничена, чтобы риск был небольшим.',
       'trust.h_6':'Помощь в спорах','trust.p_6':'Если что-то пошло не так, наша команда поможет обеим сторонам прийти к честному решению.',
+      'sh.eyebrow':'Расскажите друзьям','sh.h2':'Каждый сосед делает полку больше.','sh.p':'ShareShelf работает, когда присоединяются люди рядом. Отправь ссылку в чат дома, группе или друзьям.','sh.btn':'Поделиться ShareShelf','sh.copy':'Скопировать ссылку','sh.copied':'Ссылка скопирована','sh.note':'Хочешь помочь ещё? Пройди наш опрос на 3 минуты.','sh.survey':'Открыть опрос','sh.h_1':'Отправь в чат своего дома','sh.p_1':'Соседи — самые близкие владельцы и арендаторы.','sh.h_2':'Поделись с группой или клубом','sh.p_2':'Студенты чаще всего арендуют и сдают то, чем редко пользуются.','sh.h_3':'Сдай одну вещь, которой редко пользуешься','sh.p_3':'Дрель, палатка или камера — хорошее начало.','sh.text':'ShareShelf: бери вещи в аренду у соседей в Таллинне. Арендуй. Пользуйся. Верни.',
       'wl.eyebrow':'Ранний доступ','wl.h2':'Будь первым на полке.',
       'wl.p':'Мы открываем Таллинн район за районом. Запишись в лист ожидания, и мы пригласим тебя, как только откроется твой район.',
       'wl.btn':'Записаться в лист ожидания','wl.note':'Опрос на 3 минуты, почта в конце. '+PRIV+'Политика конфиденциальности</a>',
@@ -733,7 +767,7 @@ main,footer{transition:opacity .2s ease}
       'faq.q4':'Кто может арендовать и сдавать?','faq.a4':'Любой человек от 18 лет, подтвердивший личность. Проверенные пользователи и взаимные оценки делают сообщество безопасным.',
       'faq.q5':'Что можно сдавать?','faq.a5':'Повседневные вещи стоимостью до 500 €: инструменты, туристическое и спортивное снаряжение, камеры, техника для вечеринок и другое. Опасные и запрещённые вещи сдавать нельзя.',
       'faq.q6':'Как проходит передача и возврат?','faq.a6':'Вы договариваетесь о времени и месте в чате, встречаетесь с владельцем и вместе проверяете вещь. При возврате владелец нажимает «Принято», и аренда закрывается.',
-      'faq.q7':'Когда и где запускается ShareShelf?','faq.a7':'Мы начинаем с пилота в Таллинне. Запишись в лист ожидания, чтобы получить приглашение, как только откроется твой район.',
+      'faq.q7':'Когда и где запускается ShareShelf?','faq.a7':'Пилот уже работает в Таллинне. Открой приложение, сдай вещь или попроси ту, что нужна.',
       'faq.q8':'Есть ли приложение?','faq.a8':'Пока нет. Кликабельный прототип можно попробовать уже сейчас. Он работает в браузере телефона, ничего устанавливать не нужно.',
       'foot.h2':'Арендуй. Пользуйся.<br><em>Верни.</em>','foot.survey':'Помоги сделать ShareShelf лучше — пройди опрос на 3 минуты:',
       'foot.loc':'© ShareShelf · Таллинн, Эстония · Скоро запуск','foot.privacy':'Конфиденциальность','foot.terms':'Условия','foot.agreement':'Договор аренды'
@@ -765,6 +799,7 @@ main,footer{transition:opacity .2s ease}
     document.querySelectorAll('[data-form],[data-wait]').forEach(a => a.href = FORMS[lang]);
     langBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
     root.lang = lang;
+    wireShare();
     const mq = $('mq'); mq.innerHTML += mq.innerHTML; // seamless loop
     swapReset();
     calc();
