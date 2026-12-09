@@ -5,7 +5,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { t, getLang, setLang, locale } from './i18n.js?v=11';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-08.3';
+const APP_VERSION = '2026-12-09.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -647,18 +647,22 @@ async function renderHandover(id, kind) {
       <div class="stack">${CHECKLIST.map(([k, label]) => `<label class="check"><input type="checkbox" name="${k}"><span>${esc(t(label))}</span></label>`).join('')}</div>
       <div class="card">${photoPicker('hp', t('Photos of the item now (at least one)'))}</div>
       <label class="field">${t('Notes')}<textarea id="notes" maxlength="500" placeholder="${t('Anything to remember, for example a small scratch on the side.')}"></textarea></label>
-      ${isReturn && b.payment_status === 'authorized' && Number(b.deposit) > 0 ? `<label class="field">${t('Charge for damage from the deposit (€)')}<input id="damage" type="number" min="0" max="${b.deposit}" step="0.01" value="0" inputmode="decimal"><small>${t('Leave 0 if everything is fine. Up to {sum}. Agree on it with the renter and describe it in the notes.', { sum: eur(b.deposit) })}</small></label>` : ''}
+      ${isReturn && b.payment_status === 'authorized' && Number(b.deposit) > 0 ? `<label class="field">${t('Charge for damage from the deposit (€)')}<input id="damage-charge" type="number" min="0" max="${b.deposit}" step="0.01" value="0" inputmode="decimal"><small>${t('Leave 0 if everything is fine. Up to {sum}. Agree on it with the renter and describe it in the notes.', { sum: eur(b.deposit) })}</small></label>` : ''}
       <button class="btn block" id="ok">${t(isReturn ? 'Accepted, close the rental' : 'Confirm pickup')}</button>
     </form>`);
   bindPhotoPicker('hp', files);
   document.getElementById('ho').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!files.length) { toast(t('Add at least one photo of the item.'), true); return; }
-    const checklist = Object.fromEntries(CHECKLIST.map(([k]) => [k, e.target.elements[k].checked]));
-    const damage = Number(document.getElementById('damage')?.value || 0);
+    const box = (k) => e.target.querySelector(`input[type="checkbox"][name="${k}"]`);
+    const checklist = Object.fromEntries(CHECKLIST.map(([k]) => [k, box(k).checked]));
+    const damage = Number(document.getElementById('damage-charge')?.value || 0);
     if (damage < 0 || damage > Number(b.deposit)) { toast(t('The damage charge can be up to {sum}.', { sum: eur(b.deposit) }), true); return; }
     if (damage > 0 && !document.getElementById('notes').value.trim()) { toast(t('Describe the damage in the notes.'), true); return; }
     if (isReturn && !damage && !Object.values(checklist).every(Boolean)) {
+      const missing = box(CHECKLIST.find(([k]) => !checklist[k])[0]);
+      missing.closest('label').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      missing.focus({ preventScroll: true });
       toast(t('Tick every point before accepting. If something is wrong, add a note and talk to the renter first.'), true);
       return;
     }
