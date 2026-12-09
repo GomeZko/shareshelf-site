@@ -44,6 +44,8 @@ const T: Record<Lang, Record<string, string>> = {
     done_subject: 'Rental closed: {title}', done_heading: 'Thanks for returning the item', done_line: '{who} checked {title} and closed the rental.',
     done_next: 'How did it go? Your rating helps others trust each other.', done_cta: 'Rate the owner',
     footer: 'You get this email because you use ShareShelf. Turn emails off in the app under Profile.',
+    want_subject: 'Someone listed what you were looking for: {title}', want_heading: 'Your request has an answer', want_line: '{who} listed {title} for you.',
+    want_next: 'Open the item and send a booking request.', want_cta: 'See the item',
   },
   et: {
     there: 'sõber', someone: 'Keegi', user: 'ShareShelfi kasutaja', photo: 'Saatis foto',
@@ -57,6 +59,8 @@ const T: Record<Lang, Record<string, string>> = {
     done_subject: 'Rent lõpetatud: {title}', done_heading: 'Aitäh, et tagastasid eseme', done_line: '{who} kontrollis eset {title} ja lõpetas rendi.',
     done_next: 'Kuidas läks? Sinu hinnang aitab teistel üksteist usaldada.', done_cta: 'Hinda omanikku',
     footer: 'Saad selle kirja, sest kasutad ShareShelfi. E-kirjad saad välja lülitada rakenduses jaotises Profiil.',
+    want_subject: 'Keegi lisas selle, mida otsisid: {title}', want_heading: 'Sinu soovile on vastus', want_line: '{who} lisas sinu jaoks eseme {title}.',
+    want_next: 'Ava ese ja saada broneeringusoov.', want_cta: 'Vaata eset',
   },
   ru: {
     there: 'друг', someone: 'Кто-то', user: 'Пользователь ShareShelf', photo: 'Отправил(а) фото',
@@ -70,6 +74,8 @@ const T: Record<Lang, Record<string, string>> = {
     done_subject: 'Аренда закрыта: {title}', done_heading: 'Спасибо, что вернули вещь', done_line: '{who} проверил(а) {title} и закрыл(а) аренду.',
     done_next: 'Как всё прошло? Ваша оценка помогает другим доверять друг другу.', done_cta: 'Оценить владельца',
     footer: 'Вы получили это письмо, потому что пользуетесь ShareShelf. Письма можно отключить в приложении в разделе «Профиль».',
+    want_subject: 'Кто-то разместил то, что вы искали: {title}', want_heading: 'На ваш запрос ответили', want_line: '{who} разместил(а) для вас {title}.',
+    want_next: 'Откройте вещь и отправьте запрос на аренду.', want_cta: 'Посмотреть вещь',
   },
 };
 // Fills {name} placeholders. Values go in as given: escape HTML before passing when needed.
@@ -130,7 +136,21 @@ Deno.serve(async (req) => {
     const caller = auth?.user;
     if (!caller) return json({ error: 'Not signed in' }, 401);
     const { type, id } = await req.json();
-    if (!['booking', 'message'].includes(type) || typeof id !== 'string') return json({ error: 'Bad request' }, 400);
+    if (!['booking', 'message', 'wanted'].includes(type) || typeof id !== 'string') return json({ error: 'Bad request' }, 400);
+
+    if (type === 'wanted') {
+      const { data: w } = await admin.from('wanted').select('*, items(id,title,owner_id)').eq('id', id).single();
+      if (!w || w.status !== 'found' || !w.items || w.items.owner_id !== caller.id) return json({ error: 'Not your answer' }, 403);
+      const to = await recipient(w.user_id);
+      if (!to.wants || !to.email) return json({ skipped: 'recipient has emails off' });
+      const { error: dup } = await admin.from('notification_log').insert({ event_key: `wanted:${w.id}`, user_id: w.user_id, kind: 'wanted' });
+      if (dup) return json({ skipped: 'already sent' });
+      const L = to.lang;
+      const { data: from } = await admin.from('profiles').select('display_name').eq('id', caller.id).single();
+      const who = `<b>${esc(from?.display_name ?? tr(L, 'someone'))}</b>`;
+      return json(await send(to.email, tr(L, 'want_subject', { title: String(w.items.title) }),
+        layout(L, tr(L, 'want_heading'), [tr(L, 'want_line', { who, title: `<b>${esc(w.items.title)}</b>` }), tr(L, 'want_next')], tr(L, 'want_cta'), `${APP_URL}#/item/${w.items.id}`)));
+    }
 
     if (type === 'message') {
       const { data: m } = await admin.from('messages').select('*').eq('id', id).single();

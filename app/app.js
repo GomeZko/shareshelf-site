@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=20';
-import { agreementHtml } from './agreement.js?v=20';
+import { t, getLang, setLang, locale } from './i18n.js?v=21';
+import { agreementHtml } from './agreement.js?v=21';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.9';
+const APP_VERSION = '2026-12-09.10';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -55,7 +55,9 @@ function toast(msg, isError = false) {
 function fail(err, fallback = 'Something went wrong. Please try again.') {
   console.error(err);
   let msg = err?.message || fallback;
-  if (/OWNER_NOT_VERIFIED_BOOKING/.test(msg)) msg = 'The owner has not verified their identity yet, so this item cannot be booked.';
+  if (/DATES_TAKEN/.test(msg)) msg = 'These dates are already booked. Pick other dates.';
+  else if (/TEAM_ONLY/.test(msg)) msg = 'This page is for the ShareShelf team.';
+  else if (/OWNER_NOT_VERIFIED_BOOKING/.test(msg)) msg = 'The owner has not verified their identity yet, so this item cannot be booked.';
   else if (/OWNER_NOT_VERIFIED/.test(msg)) msg = 'Verify your identity with Stripe first: Profile → Verification and payouts.';
   toast(t(msg), true);
 }
@@ -216,6 +218,8 @@ const routes = [
   [/^\/chat\/([\w-]+)$/, renderChat],
   [/^\/agreement\/([\w-]+)$/, renderAgreement],
   [/^\/me$/, renderMe],
+  [/^\/wanted\/new$/, renderWantedNew],
+  [/^\/pilot$/, renderPilot],
   [/^\/payouts$/, renderPayoutsReturn],
   [/^\/payouts\/refresh$/, () => startPayouts()],
 ];
@@ -224,7 +228,7 @@ async function router() {
   if (!me && path !== '/login' && path !== '/welcome') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
-  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts)/.test(path) ? 'me' : 'home';
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts|pilot)/.test(path) ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   tabs.classList.toggle('no-fab', /^\/(new|edit|chat|handover|welcome)/.test(path));
   for (const [re, fn] of routes) {
@@ -395,6 +399,94 @@ async function showNextUp() {
   box.querySelector('a').addEventListener('click', (e) => { rentalsTab = e.currentTarget.dataset.side; });
 }
 
+// ---------- "looking for" requests ----------
+async function showWanted() {
+  const { data } = await sb.from('wanted').select('id,title,district,needed_on,user_id,profiles(display_name)').eq('status', 'open').order('created_at', { ascending: false }).limit(10);
+  const box = document.getElementById('wanted');
+  if (!box) return;
+  box.innerHTML = `<div class="spread"><h2>${t('Neighbours are looking for')}</h2><a class="link small" href="#/wanted/new">${t('Ask for an item')}</a></div>
+    ${data?.length ? `<div class="wanted-row">${data.map((w) => `<div class="wanted-card">
+      <b>${esc(w.title)}</b>
+      <span class="meta">${esc(w.profiles?.display_name || t('ShareShelf user'))}${w.district ? ' · ' + esc(t(w.district)) : ''}${w.needed_on ? ' · ' + fmtDate(w.needed_on) : ''}</span>
+      ${w.user_id === me.id ? `<button class="link small" data-close-w="${w.id}">${t('Close request')}</button>` : `<a class="btn secondary" href="#/new?w=${w.id}">${t('I have one')}</a>`}
+    </div>`).join('')}</div>` : `<p class="muted small">${t('Nobody is looking for anything right now. Need something that is not in the catalogue? Ask for it.')}</p>`}`;
+  box.onclick = async (e) => {
+    const id = e.target.dataset?.closeW; if (!id) return;
+    const { error } = await sb.from('wanted').update({ status: 'closed' }).eq('id', id);
+    if (error) fail(error); else { toast(t('Request closed.')); showWanted(); }
+  };
+}
+async function renderWantedNew() {
+  const q = homeFilter.q.trim();
+  setView(`<a class="link" href="#/">${t('← Back')}</a>
+    <h1>${t('Ask for an item')}</h1>
+    <p class="muted">${t('Owners nearby see your request. When someone lists the item for you, we email you.')}</p>
+    <form id="wf" class="card stack">
+      <label class="field">${t('What do you need?')}<input id="wt" maxlength="80" required value="${esc(q)}" placeholder="${t('e.g. Ladder, 2 m')}"></label>
+      <div class="grid2">
+        <label class="field">${t('Category')}<select id="wc">${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(t(c))}</option>`).join('')}</select></label>
+        <label class="field">${t('District')}<select id="wd">${DISTRICTS.map((d) => `<option value="${esc(d)}"${profile?.district === d ? ' selected' : ''}>${esc(t(d))}</option>`).join('')}</select></label>
+      </div>
+      <label class="field">${t('When do you need it? (optional)')}<input id="wn" type="date" min="${today()}"></label>
+      <label class="field">${t('Note (optional)')}<textarea id="wx" maxlength="300" placeholder="${t('For one afternoon, I can pick it up myself.')}"></textarea></label>
+      <button class="btn block" id="wgo">${t('Post request')}</button>
+    </form>`);
+  document.getElementById('wf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('wgo'); busy(btn, true);
+    const { error } = await sb.from('wanted').insert({
+      user_id: me.id, title: document.getElementById('wt').value.trim(), category: document.getElementById('wc').value,
+      district: document.getElementById('wd').value, needed_on: document.getElementById('wn').value || null,
+      note: document.getElementById('wx').value.trim() || null,
+    });
+    if (error) { busy(btn, false); fail(error); return; }
+    toast(t('Request posted. Owners nearby can see it now.'));
+    location.hash = '#/';
+  });
+}
+
+// ---------- pilot dashboard (team only) ----------
+async function renderPilot() {
+  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div>`);
+  const { data: s, error } = await sb.rpc('pilot_stats');
+  const box = document.getElementById('pilot'); if (!box) return;
+  if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
+  const n = (v) => new Intl.NumberFormat(locale()).format(v);
+  const tile = (label, value, hint = '') => `<div class="metric"><span>${label}</span><b>${value}</b>${hint ? `<small>${hint}</small>` : ''}</div>`;
+  const max = Math.max(1, ...s.signups.map((d) => d.n));
+  const conv = s.requests ? Math.round((s.completed / s.requests) * 100) : 0;
+  box.removeAttribute('aria-busy');
+  box.innerHTML = `
+    <section class="stack"><h2>${t('People')}</h2><div class="metrics">
+      ${tile(t('Users'), n(s.users), t('+{n} in 7 days', { n: s.users_7d }))}
+      ${tile(t('Verified owners'), n(s.verified))}
+      ${tile(t('Active listings'), n(s.items), t('from {n} owners', { n: s.owners }))}
+      ${tile(t('Open requests'), n(s.wanted_open), t('{n} found', { n: s.wanted_found }))}
+    </div></section>
+    <section class="stack"><h2>${t('Rentals')}</h2><div class="metrics">
+      ${tile(t('Booking requests'), n(s.requests))}
+      ${tile(t('Confirmed'), n(s.confirmed), t('{n} declined or cancelled', { n: s.declined }))}
+      ${tile(t('Completed'), n(s.completed), t('{n}% of requests', { n: conv }))}
+      ${tile(t('Rating'), s.avg_rating ? `★ ${s.avg_rating}` : '—', t('{n} reviews', { n: s.reviews }))}
+    </div></section>
+    <section class="stack"><h2>${t('Money')}</h2><div class="metrics">
+      ${tile(t('Paid deals'), n(s.paid_deals))}
+      ${tile(t('Turnover'), eur(s.gmv))}
+      ${tile(t('Service fees'), eur(s.fees))}
+      ${tile(t('Held on cards now'), eur(s.held))}
+      ${tile(t('Paid to owners'), eur(s.payouts_sent), Number(s.payouts_waiting) ? t('{sum} waiting', { sum: eur(s.payouts_waiting) }) : '')}
+    </div></section>
+    <section class="card stack"><h2>${t('Sign-ups, last 14 days')}</h2>
+      <div class="bars">${s.signups.map((d) => `<div class="bar" title="${d.day}: ${d.n}"><span style="height:${Math.round((d.n / max) * 100)}%"></span><small>${new Date(d.day + 'T00:00:00').getDate()}</small></div>`).join('')}</div>
+    </section>
+    <section class="card stack"><h2>${t('Listings by category')}</h2>
+      ${s.categories.length ? s.categories.map((c) => `<div class="spread"><span>${esc(t(c.category))}</span><b>${c.n}</b></div>`).join('') : `<p class="muted">${t('No listings yet.')}</p>`}
+    </section>
+    <section class="card stack"><h2>${t('What people are looking for')}</h2>
+      ${s.wanted_top.length ? s.wanted_top.map((w) => `<div class="spread"><span>${esc(w.title)}</span><span class="meta">${w.district ? esc(t(w.district)) : ''}</span></div>`).join('') : `<p class="muted">${t('No open requests.')}</p>`}
+    </section>`;
+}
+
 // ---------- explore ----------
 let homeFilter = { q: '', cat: 'All' };
 async function renderHome() {
@@ -405,8 +497,10 @@ async function renderHome() {
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
     </div>
-    <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>`);
+    <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>
+    <section id="wanted" class="stack"></section>`);
   showNextUp().catch((err) => console.warn("next up", err));
+  showWanted().catch((err) => console.warn("wanted", err));
   const { data, error } = await sb.from('items')
     .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name,verified_at)')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
@@ -422,7 +516,7 @@ async function renderHome() {
     const el = document.getElementById('list');
     if (!el) return;
     if (!list.length) {
-      el.outerHTML = `<div id="list" class="empty"><h3>${t(data.length ? 'Nothing matches yet' : 'No items listed yet')}</h3><p class="muted">${t('Be the first to list something people nearby could use.')}</p><a class="btn" href="#/new">${t('List an item')}</a></div>`;
+      el.outerHTML = `<div id="list" class="empty"><h3>${t(data.length ? 'Nothing matches yet' : 'No items listed yet')}</h3><p class="muted">${t('Tell neighbours what you need. Owners see your request and can list the item for you.')}</p><a class="btn" href="#/wanted/new">${t('Ask for an item')}</a></div>`;
       return;
     }
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
@@ -447,10 +541,13 @@ async function renderItem(id) {
   const { data: it, error } = await sb.from('items').select('*, profiles(display_name,verified_at)').eq('id', id).maybeSingle();
   if (error) throw error;
   if (!it) { setView(`<div class="empty"><h3>${t('This item is no longer available')}</h3><a class="btn" href="#/">${t('Back to explore')}</a></div>`); return; }
-  const [urls, rev] = await Promise.all([
+  const [urls, rev, busyRes] = await Promise.all([
     it.photo_paths.length ? photoUrls('item-photos', it.photo_paths) : [],
     sb.from('reviews').select('rating').eq('reviewee_id', it.owner_id),
+    sb.rpc('item_busy_dates', { p_item: it.id }),
   ]);
+  const busyDates = busyRes.data || [];
+  const range = (r) => r.start_date === r.end_date ? fmtDate(r.start_date) : `${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}`;
   const ratings = rev.data || [];
   const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
   const mine = it.owner_id === me.id;
@@ -481,6 +578,7 @@ async function renderItem(id) {
         <label class="field">${t('From')}<input id="from" type="date" min="${today()}" value="${today()}" required></label>
         <label class="field">${t('To')}<input id="to" type="date" min="${today()}" value="${today()}" required></label>
       </div>
+      ${busyDates.length ? `<div class="busy"><b>${t('Already booked')}</b><div class="row">${busyDates.map((r) => `<span class="busy-pill">${range(r)}</span>`).join('')}</div></div>` : ''}
       <div class="total" id="sum"></div>
       <label class="field">${t('Message to the owner')}<textarea id="msg" maxlength="500" placeholder="${t('When would you like to pick it up? How can the owner reach you, for example Telegram @name?')}" required></textarea><small>${t('The owner sees this after you send the request.')}</small></label>
       <label class="check"><input type="checkbox" id="agree" required><span>${t('I agree to the <a href="../agreement.html" target="_blank">rental agreement</a>.')}</span></label>
@@ -499,13 +597,16 @@ async function renderItem(id) {
     to.min = from.value;
     const d = daysBetween(from.value, to.value);
     const rent = d * it.price_per_day, fee = Math.round(rent * FEE_RATE * 100) / 100;
-    document.getElementById('sum').innerHTML = d > MAX_DAYS
+    const clash = busyDates.find((r) => from.value <= r.end_date && to.value >= r.start_date);
+    document.getElementById('sum').innerHTML = clash
+      ? `<span style="color:var(--danger);font-weight:700">${t('{dates} is already booked. Pick other dates.', { dates: range(clash) })}</span>`
+      : d > MAX_DAYS
       ? `<span style="color:var(--coral);font-weight:700">${t('During the pilot, rentals are up to {n} days.', { n: MAX_DAYS })}</span>`
       : `<div class="spread"><span>${d > 1 ? t('{d} days × {price}', { d, price: eur(it.price_per_day) }) : t('1 day × {price}', { price: eur(it.price_per_day) })}</span><span>${eur(rent)}</span></div>
          <div class="spread muted small"><span>${t('Service fee')}</span><span>${eur(fee)}</span></div>
          <div class="spread"><span>${t('You pay')}</span><b>${eur(rent + fee)}</b></div>
          <div class="spread muted small"><span>${t('Deposit, held on your card and released after the return check')}</span><span>${eur(it.deposit)}</span></div>`;
-    document.getElementById('send').disabled = d > MAX_DAYS;
+    document.getElementById('send').disabled = d > MAX_DAYS || !!clash;
   };
   from.onchange = sum; to.onchange = sum; sum();
   document.getElementById('book').addEventListener('submit', async (e) => {
@@ -569,6 +670,16 @@ async function renderNew(editId = null) {
       <button class="btn block" id="save">${t(it ? 'Save changes' : 'Publish listing')}</button>
     </form>`);
   bindPhotoPicker('ph', files);
+  const wantedId = !it ? new URLSearchParams(location.hash.split('?')[1] || '').get('w') : null;
+  if (wantedId) {
+    const { data: w } = await sb.from('wanted').select('*').eq('id', wantedId).maybeSingle();
+    if (w) {
+      document.getElementById('title').value = w.title;
+      if (w.category) document.getElementById('cat').value = w.category;
+      if (w.district) document.getElementById('dist').value = w.district;
+      document.querySelector('#new').insertAdjacentHTML('afterbegin', `<p class="note">${t('Listing for a request: “{title}”. We will let them know when you publish.', { title: esc(w.title) })}</p>`);
+    }
+  }
   if (it) {
     const f = (id, v) => { document.getElementById(id).value = v ?? ''; };
     f('title', it.title); f('cat', it.category); f('dist', it.district); f('desc', it.description);
@@ -612,6 +723,10 @@ async function renderNew(editId = null) {
       if (it) {
         const dropped = it.photo_paths.filter((p) => !keep.includes(p));
         if (dropped.length) await sb.storage.from('item-photos').remove(dropped);
+      }
+      if (wantedId) {
+        const { error: we } = await sb.rpc('answer_wanted', { p_wanted: wantedId, p_item: id });
+        if (!we) notify('wanted', wantedId);
       }
       toast(t(it ? 'Changes saved. Existing bookings keep their price.' : 'Your item is live.'));
       location.hash = '#/item/' + id;
@@ -1077,11 +1192,12 @@ async function onPayoutsAction(e) {
 }
 
 async function renderMe() {
-  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }] = await Promise.all([
+  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }] = await Promise.all([
     sb.from('items').select('id,title,price_per_day,is_active,photo_paths').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
     sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
     sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
+    sb.from('team_members').select('user_id').eq('user_id', me.id).maybeSingle(),
   ]);
   const waiting = (pend || []).reduce((s, p) => s + Number(p.amount), 0);
   if (error) throw error;
@@ -1096,6 +1212,7 @@ async function renderMe() {
       <button class="btn secondary" id="ps">${t('Save profile')}</button>
     </form>
     ${payoutsCard(acc, waiting)}
+    ${team ? `<a class="card spread pilot-link" href="#/pilot"><b>${t('Pilot dashboard')}</b><span aria-hidden="true">›</span></a>` : ''}
     <section class="stack">
       <h2>${t('Your items')}</h2>
       ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
