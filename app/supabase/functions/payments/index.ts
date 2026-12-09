@@ -5,15 +5,24 @@
 // are captured and Stripe releases the rest of the hold. If the booking is cancelled or
 // declined, "settle" cancels the authorization so nothing is charged.
 //
+// Owner payouts (Stripe Connect, separate charges and transfers): each owner can connect a
+// Stripe account (Accounts v2, recipient configuration, Express Dashboard). After the capture
+// the owner's share (rent + any damage charge) is transferred to that account; ShareShelf keeps
+// the service fee. If the owner has not connected yet, the payout waits and is sent as soon as
+// their account becomes active.
+//
 // Called two ways:
-//   1. By the app with the signed-in user's token: { action: 'checkout' | 'sync' | 'settle', id, damage? }
+//   1. By the app with the signed-in user's token:
+//      { action: 'checkout' | 'sync' | 'settle', id, damage? }   booking payments
+//      { action: 'connect' | 'connect_status' | 'dashboard' }     owner payouts
 //   2. By Stripe as a webhook (has a Stripe-Signature header).
 // Deploy with "Verify JWT" OFF: Stripe sends no Supabase token, and the app's Google
 // tokens are ES256. The function checks the user itself.
 //
 // Secrets (Supabase > Edge Functions > Secrets):
 //   STRIPE_SECRET_KEY      restricted key (rk_test_… / rk_live_…) with write access to
-//                          Checkout Sessions and PaymentIntents
+//                          Checkout Sessions, PaymentIntents, Transfers, Accounts (v2),
+//                          Account Links and Login Links
 //   STRIPE_WEBHOOK_SECRET  whsec_… of the webhook endpoint pointing at this function
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
@@ -23,6 +32,7 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 const WEBHOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
 const STRIPE_VERSION = '2026-09-30.endive';
+const STRIPE_V2_VERSION = '2026-11-18.endive'; // Accounts v2 / Account Links v2
 const INTEGRATION_ID = 'shareshelf_rental_qhvmtzka';
 const APP_URL = 'https://shareshelf.ee/app/';
 const LOCAL_APPS = [/^http:\/\/localhost:\d+\/app\/$/, /^http:\/\/127\.0\.0\.1:\d+\/app\/$/];
@@ -55,6 +65,16 @@ async function stripe(method: 'GET' | 'POST', path: string, body?: Record<string
   if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   const r = await fetch(`https://api.stripe.com/v1/${path}`, { method, headers, body: body ? form(body) : undefined });
+  const data = await r.json();
+  if (!r.ok) throw Object.assign(new Error(data?.error?.message ?? `Stripe error ${r.status}`), { stripe: data?.error, status: r.status });
+  return data;
+}
+
+// v2 endpoints take and return JSON.
+async function stripeV2(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, query = '') {
+  const headers: Record<string, string> = { Authorization: `Bearer ${STRIPE_KEY}`, 'Stripe-Version': STRIPE_V2_VERSION };
+  if (body) headers['Content-Type'] = 'application/json';
+  const r = await fetch(`https://api.stripe.com/v2/${path}${query}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json();
   if (!r.ok) throw Object.assign(new Error(data?.error?.message ?? `Stripe error ${r.status}`), { stripe: data?.error, status: r.status });
   return data;
@@ -174,12 +194,104 @@ async function settle(b: any, user: any, damage: number) {
   try {
     const pi = await stripe('POST', `payment_intents/${b.payment_intent_id}/capture`, { amount_to_capture: amount }, `capture-${b.id}`);
     await admin.from('bookings').update({ payment_status: 'captured', captured_amount: pi.amount_received / 100, damage_charge: charge }).eq('id', b.id);
-    return json({ payment_status: 'captured', captured: pi.amount_received / 100, released: (pi.amount - pi.amount_received) / 100 });
+    const payout = await payOwner(b, typeof pi.latest_charge === 'string' ? pi.latest_charge : pi.latest_charge?.id ?? null, charge)
+      .catch((err) => { console.error('payout', err); return null; });
+    return json({ payment_status: 'captured', captured: pi.amount_received / 100, released: (pi.amount - pi.amount_received) / 100, payout: payout ? { status: payout.status, amount: Number(payout.amount) } : null });
   } catch (err) {
     // Usually the hold expired. Nothing was charged; the team settles this one by hand.
     await admin.from('bookings').update({ payment_status: 'failed' }).eq('id', b.id);
     return json({ error: `The card hold could not be charged (${(err as Error).message}). Please contact hello@shareshelf.ee.` }, 402);
   }
+}
+
+// ---------- owner payouts (Stripe Connect) ----------
+// Reads the transfers capability from Stripe and stores it. Never trust a cached "active"
+// right before moving money.
+async function refreshAccount(userId: string) {
+  const { data: acc } = await admin.from('payout_accounts').select('*').eq('user_id', userId).maybeSingle();
+  if (!acc) return null;
+  const a = await stripeV2('GET', `core/accounts/${acc.stripe_account_id}`, undefined, '?include[0]=configuration.recipient&include[1]=requirements');
+  const cap = a?.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status;
+  const status = cap === 'active' ? 'active' : cap === 'pending' || !cap ? 'pending' : 'restricted';
+  const due = (a?.requirements?.entries ?? []).filter((e: any) => ['currently_due', 'past_due'].includes(e?.minimum_deadline?.status)).length;
+  if (status !== acc.status) await admin.from('payout_accounts').update({ status, updated_at: new Date().toISOString() }).eq('user_id', userId);
+  return { ...acc, status, due };
+}
+
+// Sends one payout if the owner's account can receive it; otherwise leaves it waiting.
+async function sendPayout(p: any, acc: any) {
+  if (p.status === 'sent') return p;
+  if (!acc || acc.status !== 'active') return p;
+  try {
+    const tr = await stripe('POST', 'transfers', {
+      amount: cents(p.amount), currency: 'eur', destination: acc.stripe_account_id,
+      ...(p.charge_id ? { source_transaction: p.charge_id } : {}),
+      transfer_group: p.booking_id, description: `ShareShelf rental ${p.booking_id}`,
+      metadata: { booking_id: p.booking_id },
+    }, `transfer-${p.booking_id}`);
+    const patch = { status: 'sent', transfer_id: tr.id, sent_at: new Date().toISOString() };
+    await admin.from('payouts').update(patch).eq('booking_id', p.booking_id);
+    return { ...p, ...patch };
+  } catch (err) {
+    console.error('transfer', p.booking_id, err);
+    await admin.from('payouts').update({ status: 'failed' }).eq('booking_id', p.booking_id);
+    return { ...p, status: 'failed' };
+  }
+}
+
+// After a capture: record what the owner gets (rent + damage charge) and try to send it.
+async function payOwner(b: any, chargeId: string | null, damage: number) {
+  const amount = Number(b.total) + damage;
+  await admin.from('payouts').upsert({ booking_id: b.id, owner_id: b.owner_id, amount, charge_id: chargeId }, { onConflict: 'booking_id', ignoreDuplicates: true });
+  const { data: p } = await admin.from('payouts').select('*').eq('booking_id', b.id).single();
+  const acc = await refreshAccount(b.owner_id).catch((err) => { console.error('account', err); return null; });
+  return await sendPayout(p, acc);
+}
+
+async function connect(user: any, returnUrl: string) {
+  let { data: acc } = await admin.from('payout_accounts').select('*').eq('user_id', user.id).maybeSingle();
+  if (!acc) {
+    if (!user.email) return json({ error: 'Your account has no email address.' }, 400);
+    const { data: prof } = await admin.from('profiles').select('display_name').eq('id', user.id).single();
+    const a = await stripeV2('POST', 'core/accounts', {
+      contact_email: user.email,
+      display_name: prof?.display_name ?? undefined,
+      dashboard: 'express',
+      identity: { country: 'ee' },
+      defaults: { currency: 'eur', responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+      configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+      metadata: { user_id: user.id },
+      include: ['configuration.recipient'],
+    });
+    const { data: row, error } = await admin.from('payout_accounts').insert({ user_id: user.id, stripe_account_id: a.id }).select().single();
+    if (error) { // two taps at once: keep the first account
+      const { data: first } = await admin.from('payout_accounts').select('*').eq('user_id', user.id).single();
+      acc = first;
+    } else acc = row;
+  }
+  const link = await stripeV2('POST', 'core/account_links', {
+    account: acc.stripe_account_id,
+    use_case: { type: 'account_onboarding', account_onboarding: { configurations: ['recipient'], return_url: `${returnUrl}#/payouts`, refresh_url: `${returnUrl}#/payouts/refresh` } },
+  });
+  return json({ url: link.url });
+}
+
+async function connectStatus(user: any) {
+  const acc = await refreshAccount(user.id);
+  if (!acc) return json({ status: 'none' });
+  let sent = 0;
+  if (acc.status === 'active') {
+    const { data: waiting } = await admin.from('payouts').select('*').eq('owner_id', user.id).in('status', ['waiting', 'failed']);
+    for (const p of waiting ?? []) if ((await sendPayout(p, acc)).status === 'sent') sent++;
+  }
+  return json({ status: acc.status, due: acc.due, sent });
+}
+
+async function dashboard(user: any) {
+  const { data: acc } = await admin.from('payout_accounts').select('*').eq('user_id', user.id).maybeSingle();
+  if (!acc) return json({ error: 'Set up payouts first.' }, 409);
+  const l = await stripe('POST', `accounts/${acc.stripe_account_id}/login_links`, {});
+  return json({ url: l.url });
 }
 
 Deno.serve(async (req) => {
@@ -195,14 +307,15 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: 'Sign in first.' }, 401);
 
     const { action, id, damage, return_url, locale } = await req.json().catch(() => ({}));
+    const ret = typeof return_url === 'string' && LOCAL_APPS.some((re) => re.test(return_url)) ? return_url : APP_URL;
+    if (action === 'connect') return await connect(user, ret);
+    if (action === 'connect_status') return await connectStatus(user);
+    if (action === 'dashboard') return await dashboard(user);
     if (typeof id !== 'string') return json({ error: 'Missing booking id' }, 400);
     const { data: b } = await admin.from('bookings').select('*, items(title)').eq('id', id).maybeSingle();
     if (!b || ![b.renter_id, b.owner_id].includes(user.id)) return json({ error: 'Booking not found' }, 403);
 
-    if (action === 'checkout') {
-      const ret = typeof return_url === 'string' && LOCAL_APPS.some((re) => re.test(return_url)) ? return_url : APP_URL;
-      return await checkout(b, user, ret, typeof locale === 'string' ? locale : 'auto');
-    }
+    if (action === 'checkout') return await checkout(b, user, ret, typeof locale === 'string' ? locale : 'auto');
     if (action === 'sync') {
       if (!b.checkout_session_id) return json({ payment_status: b.payment_status });
       return json(await syncFromSession(b.checkout_session_id));

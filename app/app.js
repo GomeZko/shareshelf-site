@@ -2,11 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=15';
-import { agreementHtml } from './agreement.js?v=15';
+import { t, getLang, setLang, locale } from './i18n.js?v=16';
+import { agreementHtml } from './agreement.js?v=16';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.4';
+const APP_VERSION = '2026-12-09.5';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -211,13 +211,15 @@ const routes = [
   [/^\/chat\/([\w-]+)$/, renderChat],
   [/^\/agreement\/([\w-]+)$/, renderAgreement],
   [/^\/me$/, renderMe],
+  [/^\/payouts$/, renderPayoutsReturn],
+  [/^\/payouts\/refresh$/, () => startPayouts()],
 ];
 async function router() {
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
   if (!me && path !== '/login') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
-  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts)/.test(path) ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   for (const [re, fn] of routes) {
     const m = path.match(re);
@@ -522,7 +524,7 @@ async function renderRentals() {
   await refreshUnread();
   const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
   const { data, error } = await sb.from('bookings')
-    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name), payouts(status,amount)')
     .eq(col, me.id).order('created_at', { ascending: false });
   if (error) throw error;
   const box = document.getElementById('blist');
@@ -579,6 +581,12 @@ function bookingCard(b, urlOf, reviewed) {
   }
   if (b.payment_status === 'captured') {
     hint += `<p class="muted small">${Number(b.damage_charge) ? t('Charged {sum}, including {damage} from the deposit for damage. The rest of the hold was released.', { sum: eur(b.captured_amount), damage: eur(b.damage_charge) }) : t('Charged {sum}. The rest of the hold was released.', { sum: eur(b.captured_amount) })}</p>`;
+    const po = Array.isArray(b.payouts) ? b.payouts[0] : b.payouts;
+    if (owner && po) {
+      hint += po.status === 'sent'
+        ? `<p class="muted small">${t('Your share, {sum}, was sent to your Stripe account. Stripe pays it out to your bank.', { sum: eur(po.amount) })}</p>`
+        : `<p class="muted small">${t('Your share, {sum}, is waiting for you. <a href="#/me">Set up payouts</a> to receive it.', { sum: eur(po.amount) })}</p>`;
+    }
   }
   const n = unreadByBooking[b.id] || 0;
   const agreeLink = b.status === 'declined' ? '' : `<a class="btn secondary" href="#/agreement/${b.id}">${t('Agreement')}</a>`;
@@ -688,6 +696,7 @@ async function renderHandover(id, kind) {
         try {
           const r = await pay('settle', id, { damage });
           toast(r.released ? t('Rental closed. {sum} charged, {rel} hold released.', { sum: eur(r.captured), rel: eur(r.released) }) : t('Rental closed. {sum} charged.', { sum: eur(r.captured) }));
+          if (r.payout && r.payout.status !== 'sent') setTimeout(() => toast(t('Your share, {sum}, is waiting. Set up payouts in Profile to receive it.', { sum: eur(r.payout.amount) })), 3500);
         } catch (err) { fail(err); }
       } else toast(t(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!'));
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
@@ -881,11 +890,57 @@ async function renderChat(id) {
 }
 
 // ---------- profile ----------
+// ---------- owner payouts (Stripe Connect) ----------
+async function startPayouts(btn) {
+  if (btn) busy(btn, true, t('Opening Stripe…'));
+  try {
+    const { url } = await pay('connect', undefined, { return_url: location.origin + location.pathname });
+    location.href = url;
+  } catch (err) { if (btn) busy(btn, false); fail(err); if (!btn) location.hash = '#/me'; }
+}
+// Stripe sends the owner back here after onboarding. Check the account, send waiting payouts.
+async function renderPayoutsReturn() {
+  setView(`<p class="muted">${t('Checking your payout account…')}</p>`);
+  try {
+    const r = await pay('connect_status');
+    if (r.status === 'active') toast(r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.'));
+    else toast(t('Stripe is still checking your details. We will send your money as soon as it is done.'));
+  } catch (err) { fail(err); }
+  location.hash = '#/me';
+}
+function payoutsCard(acc, waiting) {
+  const wait = waiting > 0 ? `<p class="small"><b>${t('Waiting for you: {sum}', { sum: eur(waiting) })}</b></p>` : '';
+  if (!acc) return `<section class="card stack" id="payouts"><h2>${t('Payouts')}</h2>
+    <p class="muted small">${t('Get the rent for your items straight to your bank account. Stripe checks your ID and bank account once; it takes about 5 minutes.')}</p>${wait}
+    <button class="btn" data-pay="connect">${t('Set up payouts')}</button></section>`;
+  if (acc.status === 'active') return `<section class="card stack" id="payouts"><h2>${t('Payouts')} <span class="status completed">${t('On')}</span></h2>
+    <p class="muted small">${t('After each return check your share goes to your Stripe account, and Stripe sends it to your bank.')}</p>${wait}
+    <div class="row"><button class="btn secondary" data-pay="dashboard">${t('Open Stripe')}</button>${waiting > 0 ? `<button class="btn secondary" data-pay="status">${t('Send waiting payouts')}</button>` : ''}</div></section>`;
+  return `<section class="card stack" id="payouts"><h2>${t('Payouts')} <span class="status requested">${t(acc.status === 'restricted' ? 'Needs info' : 'In review')}</span></h2>
+    <p class="muted small">${t(acc.status === 'restricted' ? 'Stripe needs more information before it can pay you.' : 'Stripe is checking your details, or some are still missing.')}</p>${wait}
+    <div class="row"><button class="btn" data-pay="connect">${t('Continue setup')}</button><button class="btn secondary" data-pay="status">${t('Check status')}</button></div></section>`;
+}
+async function onPayoutsAction(e) {
+  const btn = e.target.closest('[data-pay]'); if (!btn) return;
+  const act = btn.dataset.pay;
+  if (act === 'connect') return startPayouts(btn);
+  busy(btn, true);
+  try {
+    if (act === 'dashboard') { const { url } = await pay('dashboard'); busy(btn, false); window.open(url, '_blank', 'noopener'); return; }
+    const r = await pay('connect_status');
+    toast(r.status === 'active' ? (r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.')) : t('Stripe is still checking your details. We will send your money as soon as it is done.'));
+    renderMe();
+  } catch (err) { busy(btn, false); fail(err); }
+}
+
 async function renderMe() {
-  const [{ data: items, error }, { data: revs }] = await Promise.all([
+  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }] = await Promise.all([
     sb.from('items').select('id,title,price_per_day,is_active,photo_paths').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
+    sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
+    sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
   ]);
+  const waiting = (pend || []).reduce((s, p) => s + Number(p.amount), 0);
   if (error) throw error;
   const avg = revs?.length ? (revs.reduce((s, r) => s + r.rating, 0) / revs.length).toFixed(1) : null;
   setView(`
@@ -897,6 +952,7 @@ async function renderMe() {
       <label class="field">${t('Home district')}<select id="pd"><option value="">${t('Not set')}</option>${DISTRICTS.map((d) => `<option value="${esc(d)}"${profile?.district === d ? ' selected' : ''}>${esc(t(d))}</option>`).join('')}</select></label>
       <button class="btn secondary" id="ps">${t('Save profile')}</button>
     </form>
+    ${payoutsCard(acc, waiting)}
     <section class="stack">
       <h2>${t('Your items')}</h2>
       ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
@@ -917,6 +973,7 @@ async function renderMe() {
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
   view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
   view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => removeItem(byId[b.dataset.del], b, renderMe)));
+  document.getElementById('payouts')?.addEventListener('click', onPayoutsAction);
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }
 
@@ -924,6 +981,13 @@ async function renderMe() {
 async function loadProfile() {
   const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   profile = data;
+  saveLang();
+}
+// Emails go out in the language the person uses the app in.
+function saveLang() {
+  if (!me || !profile || profile.lang === getLang()) return;
+  profile.lang = getLang();
+  sb.from('profiles').update({ lang: profile.lang }).eq('id', me.id).then(({ error }) => { if (error) console.warn('lang', error); });
 }
 async function start() {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
@@ -959,7 +1023,7 @@ function applyShell() {
   const sel = document.getElementById('lang');
   if (sel) sel.value = getLang();
 }
-document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); router(); });
+document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); saveLang(); router(); });
 // Theme: follows the phone unless the user picked one here or on shareshelf.ee.
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (document.documentElement.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';

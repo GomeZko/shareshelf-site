@@ -28,16 +28,68 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
+// ---------- email texts in the recipient's language (profiles.lang) ----------
+type Lang = 'en' | 'et' | 'ru';
+const LOCALE: Record<Lang, string> = { en: 'en-GB', et: 'et-EE', ru: 'ru-RU' };
+const T: Record<Lang, Record<string, string>> = {
+  en: {
+    there: 'there', someone: 'Someone', user: 'ShareShelf user', photo: 'Sent a photo',
+    msg_subject: 'New message from {who}', msg_heading: '{who} wrote to you', about: 'About: {title}', open_chat: 'Open the chat',
+    req_subject: 'New booking request: {title}', req_heading: 'You have a new booking request', req_line: '{who} wants to rent {title}.',
+    req_dates: 'Dates: {dates} · {total} · deposit {deposit}', req_msg: 'Message: “{msg}”', req_cta: 'Confirm or decline',
+    conf_subject: 'Booking confirmed: {title}', conf_heading: 'Your booking is confirmed', conf_line: '{who} confirmed {title} for {dates}.',
+    owner_note: 'Note from the owner: “{msg}”', conf_next: 'Agree on the handover in the chat. You pay on the pickup day.',
+    decl_subject: 'Booking declined: {title}', decl_heading: 'Your booking was declined', decl_line: '{who} could not rent out {title} for {dates}.',
+    decl_next: 'Try other dates or a similar item nearby.', decl_cta: 'Find another item',
+    done_subject: 'Rental closed: {title}', done_heading: 'Thanks for returning the item', done_line: '{who} checked {title} and closed the rental.',
+    done_next: 'How did it go? Your rating helps others trust each other.', done_cta: 'Rate the owner',
+    footer: 'You get this email because you use ShareShelf. Turn emails off in the app under Profile.',
+  },
+  et: {
+    there: 'sõber', someone: 'Keegi', user: 'ShareShelfi kasutaja', photo: 'Saatis foto',
+    msg_subject: 'Uus sõnum: {who}', msg_heading: '{who} kirjutas sulle', about: 'Teema: {title}', open_chat: 'Ava vestlus',
+    req_subject: 'Uus broneeringusoov: {title}', req_heading: 'Sul on uus broneeringusoov', req_line: '{who} soovib rentida eset {title}.',
+    req_dates: 'Kuupäevad: {dates} · {total} · tagatis {deposit}', req_msg: 'Sõnum: „{msg}“', req_cta: 'Kinnita või keeldu',
+    conf_subject: 'Broneering kinnitatud: {title}', conf_heading: 'Sinu broneering on kinnitatud', conf_line: '{who} kinnitas eseme {title} kuupäevadeks {dates}.',
+    owner_note: 'Omaniku märkus: „{msg}“', conf_next: 'Leppige üleandmine kokku vestluses. Maksad üleandmise päeval.',
+    decl_subject: 'Broneeringust keelduti: {title}', decl_heading: 'Sinu broneeringust keelduti', decl_line: '{who} ei saa eset {title} kuupäevadeks {dates} välja rentida.',
+    decl_next: 'Proovi teisi kuupäevi või sarnast eset lähedal.', decl_cta: 'Leia teine ese',
+    done_subject: 'Rent lõpetatud: {title}', done_heading: 'Aitäh, et tagastasid eseme', done_line: '{who} kontrollis eset {title} ja lõpetas rendi.',
+    done_next: 'Kuidas läks? Sinu hinnang aitab teistel üksteist usaldada.', done_cta: 'Hinda omanikku',
+    footer: 'Saad selle kirja, sest kasutad ShareShelfi. E-kirjad saad välja lülitada rakenduses jaotises Profiil.',
+  },
+  ru: {
+    there: 'друг', someone: 'Кто-то', user: 'Пользователь ShareShelf', photo: 'Отправил(а) фото',
+    msg_subject: 'Новое сообщение от {who}', msg_heading: '{who} написал(а) вам', about: 'Вещь: {title}', open_chat: 'Открыть чат',
+    req_subject: 'Новый запрос на аренду: {title}', req_heading: 'У вас новый запрос на аренду', req_line: '{who} хочет арендовать {title}.',
+    req_dates: 'Даты: {dates} · {total} · залог {deposit}', req_msg: 'Сообщение: «{msg}»', req_cta: 'Подтвердить или отклонить',
+    conf_subject: 'Бронь подтверждена: {title}', conf_heading: 'Ваша бронь подтверждена', conf_line: '{who} подтвердил(а) {title} на {dates}.',
+    owner_note: 'Заметка владельца: «{msg}»', conf_next: 'Договоритесь о передаче в чате. Оплата — в день выдачи.',
+    decl_subject: 'Бронь отклонена: {title}', decl_heading: 'Ваша бронь отклонена', decl_line: '{who} не может сдать {title} на {dates}.',
+    decl_next: 'Попробуйте другие даты или похожую вещь рядом.', decl_cta: 'Найти другую вещь',
+    done_subject: 'Аренда закрыта: {title}', done_heading: 'Спасибо, что вернули вещь', done_line: '{who} проверил(а) {title} и закрыл(а) аренду.',
+    done_next: 'Как всё прошло? Ваша оценка помогает другим доверять друг другу.', done_cta: 'Оценить владельца',
+    footer: 'Вы получили это письмо, потому что пользуетесь ShareShelf. Письма можно отключить в приложении в разделе «Профиль».',
+  },
+};
+// Fills {name} placeholders. Values go in as given: escape HTML before passing when needed.
+const tr = (lang: Lang, key: string, vars: Record<string, string> = {}) =>
+  (T[lang][key] ?? T.en[key]).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+const money = (lang: Lang, n: unknown) => new Intl.NumberFormat(LOCALE[lang], { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+const day = (lang: Lang, iso: string) => new Intl.DateTimeFormat(LOCALE[lang], { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+
 async function recipient(userId: string) {
   const [{ data: prof }, { data: u }] = await Promise.all([
-    admin.from('profiles').select('display_name,email_notifications').eq('id', userId).single(),
+    admin.from('profiles').select('display_name,email_notifications,lang').eq('id', userId).single(),
     admin.auth.admin.getUserById(userId),
   ]);
-  return { name: prof?.display_name ?? 'there', wants: prof?.email_notifications !== false, email: u?.user?.email ?? null };
+  const lang: Lang = ['en', 'et', 'ru'].includes(prof?.lang) ? prof.lang : 'en';
+  return { name: prof?.display_name ?? '', wants: prof?.email_notifications !== false, email: u?.user?.email ?? null, lang };
 }
 
-function layout(heading: string, lines: string[], cta: string, link: string) {
-  const html = `<!doctype html><html><body style="margin:0;background:#F1EDFF;font-family:Arial,sans-serif;color:#160F33">
+function layout(lang: Lang, heading: string, lines: string[], cta: string, link: string) {
+  const footer = tr(lang, 'footer');
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#F1EDFF;font-family:Arial,sans-serif;color:#160F33">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
 <tr><td style="padding:20px 24px;background:#5B2EFF;border-radius:16px 16px 0 0;color:#FFD23F;font-size:20px;font-weight:bold">ShareShelf</td></tr>
@@ -46,9 +98,9 @@ function layout(heading: string, lines: string[], cta: string, link: string) {
 ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5">${l}</p>`).join('')}
 <p style="margin:20px 0 4px"><a href="${link}" style="display:inline-block;background:#5B2EFF;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">${esc(cta)}</a></p>
 </td></tr>
-<tr><td style="padding:16px 24px;font-size:12px;color:#6E6890;border-top:1px solid #E2DDF3">You get this email because you use ShareShelf. Turn emails off in the app under Profile.<br>ShareShelf · Tallinn, Estonia · hello@shareshelf.ee</td></tr>
+<tr><td style="padding:16px 24px;font-size:12px;color:#6E6890;border-top:1px solid #E2DDF3">${esc(footer)}<br>ShareShelf · Tallinn, Estonia · hello@shareshelf.ee</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${heading}\n\n${lines.map((l) => l.replace(/<[^>]+>/g, '')).join('\n')}\n\n${cta}: ${link}\n\nTurn emails off in the app under Profile.`;
+  const text = `${heading}\n\n${lines.map((l) => l.replace(/<[^>]+>/g, '')).join('\n')}\n\n${cta}: ${link}\n\n${footer}`;
   return { html, text };
 }
 
@@ -96,40 +148,50 @@ Deno.serve(async (req) => {
       if (count) return json({ skipped: 'recent chat email already sent' });
       const { data: from } = await admin.from('profiles').select('display_name').eq('id', caller.id).single();
       await admin.from('notification_log').insert({ booking_id: b.id, user_id: toId, kind: 'message' });
-      const preview = m.body ? esc(m.body.length > 200 ? m.body.slice(0, 200) + '…' : m.body) : '<i>Sent a photo</i>';
-      return json(await send(to.email, `New message from ${from?.display_name ?? 'ShareShelf user'}`,
-        layout(`${from?.display_name ?? 'Someone'} wrote to you`, [`About: <b>${esc(b.items?.title)}</b>`, `“${preview}”`], 'Open the chat', `${APP_URL}#/chat/${b.id}`)));
+      const L = to.lang;
+      const name = from?.display_name ?? tr(L, 'user');
+      const preview = m.body ? esc(m.body.length > 200 ? m.body.slice(0, 200) + '…' : m.body) : `<i>${esc(tr(L, 'photo'))}</i>`;
+      return json(await send(to.email, tr(L, 'msg_subject', { who: name }),
+        layout(L, tr(L, 'msg_heading', { who: name }), [tr(L, 'about', { title: `<b>${esc(b.items?.title)}</b>` }), `“${preview}”`], tr(L, 'open_chat'), `${APP_URL}#/chat/${b.id}`)));
     }
 
-    // booking events
+    // booking events: first decide who gets an email, then write it in their language
     const { data: b } = await admin.from('bookings').select('*, items(title)').eq('id', id).single();
     if (!b || ![b.owner_id, b.renter_id].includes(caller.id)) return json({ error: 'Not your booking' }, 403);
-    const title = esc(b.items?.title);
-    const dates = `${b.start_date} – ${b.end_date}`;
-    let toId: string, subject: string, mail: { html: string; text: string };
-    const { data: callerProfile } = await admin.from('profiles').select('display_name').eq('id', caller.id).single();
-    const who = esc(callerProfile?.display_name ?? 'Someone');
+    let toId: string, kind: 'request' | 'confirmed' | 'declined' | 'completed';
+    if (b.status === 'requested' && caller.id === b.renter_id) { toId = b.owner_id; kind = 'request'; }
+    else if ((b.status === 'confirmed' || b.status === 'declined') && caller.id === b.owner_id) { toId = b.renter_id; kind = b.status; }
+    else if (b.status === 'completed' && caller.id === b.owner_id) { toId = b.renter_id; kind = 'completed'; }
+    else return json({ skipped: 'no email for this change' });
 
-    if (b.status === 'requested' && caller.id === b.renter_id) {
-      toId = b.owner_id;
-      subject = `New booking request: ${b.items?.title}`;
-      mail = layout('You have a new booking request', [`<b>${who}</b> wants to rent <b>${title}</b>.`, `Dates: ${dates} · €${b.total} · deposit €${b.deposit}`, b.renter_message ? `Message: “${esc(b.renter_message)}”` : ''].filter(Boolean), 'Confirm or decline', `${APP_URL}#/rentals`);
-    } else if ((b.status === 'confirmed' || b.status === 'declined') && caller.id === b.owner_id) {
-      toId = b.renter_id;
-      const yes = b.status === 'confirmed';
-      subject = yes ? `Booking confirmed: ${b.items?.title}` : `Booking declined: ${b.items?.title}`;
-      mail = yes
-        ? layout('Your booking is confirmed', [`<b>${who}</b> confirmed <b>${title}</b> for ${dates}.`, b.owner_note ? `Note from the owner: “${esc(b.owner_note)}”` : 'Agree on the handover in the chat.'], 'Open the chat', `${APP_URL}#/chat/${b.id}`)
-        : layout('Your booking was declined', [`<b>${who}</b> could not rent out <b>${title}</b> for ${dates}.`, 'Try other dates or a similar item nearby.'], 'Find another item', APP_URL);
-    } else if (b.status === 'completed' && caller.id === b.owner_id) {
-      toId = b.renter_id;
-      subject = `Rental closed: ${b.items?.title}`;
-      mail = layout('Thanks for returning the item', [`<b>${who}</b> checked <b>${title}</b> and closed the rental.`, 'How did it go? Your rating helps others trust each other.'], 'Rate the owner', `${APP_URL}#/review/${b.id}`);
-    } else {
-      return json({ skipped: 'no email for this change' });
-    }
     const to = await recipient(toId);
     if (!to.wants || !to.email) return json({ skipped: 'recipient has emails off' });
+    const L = to.lang;
+    const { data: callerProfile } = await admin.from('profiles').select('display_name').eq('id', caller.id).single();
+    const v = {
+      who: `<b>${esc(callerProfile?.display_name ?? tr(L, 'someone'))}</b>`,
+      title: `<b>${esc(b.items?.title)}</b>`,
+      dates: `${day(L, b.start_date)} – ${day(L, b.end_date)}`,
+    };
+    const plainTitle = String(b.items?.title ?? '');
+    let subject: string, mail: { html: string; text: string };
+    if (kind === 'request') {
+      subject = tr(L, 'req_subject', { title: plainTitle });
+      mail = layout(L, tr(L, 'req_heading'), [
+        tr(L, 'req_line', v),
+        tr(L, 'req_dates', { dates: v.dates, total: money(L, b.total), deposit: money(L, b.deposit) }),
+        b.renter_message ? tr(L, 'req_msg', { msg: esc(b.renter_message) }) : '',
+      ].filter(Boolean), tr(L, 'req_cta'), `${APP_URL}#/rentals`);
+    } else if (kind === 'confirmed') {
+      subject = tr(L, 'conf_subject', { title: plainTitle });
+      mail = layout(L, tr(L, 'conf_heading'), [tr(L, 'conf_line', v), b.owner_note ? tr(L, 'owner_note', { msg: esc(b.owner_note) }) : tr(L, 'conf_next')], tr(L, 'open_chat'), `${APP_URL}#/chat/${b.id}`);
+    } else if (kind === 'declined') {
+      subject = tr(L, 'decl_subject', { title: plainTitle });
+      mail = layout(L, tr(L, 'decl_heading'), [tr(L, 'decl_line', v), tr(L, 'decl_next')], tr(L, 'decl_cta'), APP_URL);
+    } else {
+      subject = tr(L, 'done_subject', { title: plainTitle });
+      mail = layout(L, tr(L, 'done_heading'), [tr(L, 'done_line', v), tr(L, 'done_next')], tr(L, 'done_cta'), `${APP_URL}#/review/${b.id}`);
+    }
     if (!(await claim(`${b.id}:${b.status}`, b.id, toId, b.status))) return json({ skipped: 'already sent' });
     return json(await send(to.email, subject, mail));
   } catch (err) {
