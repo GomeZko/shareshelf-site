@@ -192,3 +192,11 @@ label.field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size
 :root[data-theme="dark"] .theme-btn .sun{display:none}
 :root[data-theme="dark"] .theme-btn .moon{display:block}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .theme-btn .sun{display:none}:root:not([data-theme="light"]) .theme-btn .moon{display:block}}
+/* rental agreement */
+.agreement h1{font-size:26px}
+.deal{display:grid;grid-template-columns:minmax(0,45%) minmax(0,1fr);gap:6px 14px;margin:0;padding:12px 14px;border:var(--bw) solid var(--line);border-radius:12px;background:var(--bg)}
+.deal dt{font-weight:700;font-size:13px;color:var(--muted);line-height:1.3}
+.deal dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.clauses{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.clauses li{line-height:1.5}
+@media print{.top,.tabs,#print,.view > a.link:first-child,.toast,.update-bar{display:none!important}body{background:#fff;padding:0}.card{border:0;padding:0}}

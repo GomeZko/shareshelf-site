@@ -2,10 +2,11 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=11';
+import { t, getLang, setLang, locale } from './i18n.js?v=15';
+import { agreementHtml } from './agreement.js?v=15';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.3';
+const APP_VERSION = '2026-12-09.4';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -208,6 +209,7 @@ const routes = [
   [/^\/handover\/([\w-]+)\/(pickup|return)$/, renderHandover],
   [/^\/review\/([\w-]+)$/, renderReview],
   [/^\/chat\/([\w-]+)$/, renderChat],
+  [/^\/agreement\/([\w-]+)$/, renderAgreement],
   [/^\/me$/, renderMe],
 ];
 async function router() {
@@ -215,7 +217,7 @@ async function router() {
   if (!me && path !== '/login') { location.hash = '#/login'; return; }
   tabs.hidden = !me;
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
-  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
+  const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : path.startsWith('/me') ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
   for (const [re, fn] of routes) {
     const m = path.match(re);
@@ -379,6 +381,7 @@ async function renderItem(id) {
       </div>
       <div class="total" id="sum"></div>
       <label class="field">${t('Message to the owner')}<textarea id="msg" maxlength="500" placeholder="${t('When would you like to pick it up? How can the owner reach you, for example Telegram @name?')}" required></textarea><small>${t('The owner sees this after you send the request.')}</small></label>
+      <label class="check"><input type="checkbox" id="agree" required><span>${t('I agree to the <a href="../agreement.html" target="_blank">rental agreement</a>.')}</span></label>
       <button class="btn block" id="send">${t('Send booking request')}</button>
       <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
@@ -549,6 +552,7 @@ function bookingCard(b, urlOf, reviewed) {
   if (owner && b.status === 'requested') {
     actions = `<form class="stack" data-act="confirm" data-id="${b.id}">
       <label class="field">${t('Reply to {name}', { name: esc(other || t('the renter')) })}<textarea name="note" maxlength="500" required placeholder="${t('Where and when to meet, and how to reach you.')}"></textarea></label>
+      <p class="muted small">${t('By confirming, you accept the <a href="../agreement.html" target="_blank">rental agreement</a>.')}</p>
       <div class="row"><button class="btn">${t('Confirm')}</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">${t('Decline')}</button></div></form>`;
   } else if (!owner && (b.status === 'requested' || b.status === 'confirmed')) {
     const step = b.status !== 'confirmed' ? ''
@@ -577,6 +581,7 @@ function bookingCard(b, urlOf, reviewed) {
     hint += `<p class="muted small">${Number(b.damage_charge) ? t('Charged {sum}, including {damage} from the deposit for damage. The rest of the hold was released.', { sum: eur(b.captured_amount), damage: eur(b.damage_charge) }) : t('Charged {sum}. The rest of the hold was released.', { sum: eur(b.captured_amount) })}</p>`;
   }
   const n = unreadByBooking[b.id] || 0;
+  const agreeLink = b.status === 'declined' ? '' : `<a class="btn secondary" href="#/agreement/${b.id}">${t('Agreement')}</a>`;
   const chatBtn = ['declined', 'cancelled'].includes(b.status) ? '' : `<a class="btn secondary" href="#/chat/${b.id}">${t('Chat')}${n ? ` <span class="badge">${n}</span>` : ''}</a>`;
   return `<article class="card booking">
     <div class="head">
@@ -588,7 +593,7 @@ function bookingCard(b, urlOf, reviewed) {
       </div>
     </div>
     <div class="row"><span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span>${PAY_TEXT[b.payment_status] ? `<span class="status pay-${b.payment_status}">${t(PAY_TEXT[b.payment_status])}</span>` : ''}</div>
-    ${notes}${hint}<div class="row">${chatBtn}${actions}</div>
+    ${notes}${hint}<div class="row">${chatBtn}${agreeLink}${actions}</div>
   </article>`;
 }
 async function onBookingAction(e) {
@@ -688,6 +693,27 @@ async function renderHandover(id, kind) {
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
     } catch (err) { fail(err); busy(btn, false); }
   });
+}
+
+// ---------- rental agreement for one booking ----------
+async function renderAgreement(id) {
+  const { data: b, error } = await sb.from('bookings')
+    .select('*, items(title,item_value), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!b) { location.hash = '#/rentals'; return; }
+  const when = (ts) => ts ? new Date(ts).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const d = {
+    owner: b.owner?.display_name || t('ShareShelf user'), renter: b.renter?.display_name || t('ShareShelf user'),
+    item: b.items?.title || t('Item'), period: `${fmtDate(b.start_date)} – ${fmtDate(b.end_date)}`,
+    rent: eur(b.total), fee: eur(b.service_fee), deposit: eur(b.deposit), value: b.items?.item_value != null ? eur(b.items.item_value) : '',
+    renterOk: when(b.renter_agreed_at), ownerOk: when(b.owner_agreed_at), id: b.id.slice(0, 8).toUpperCase(), version: b.agreement_version,
+  };
+  setView(`
+    <a class="link" href="#/rentals">${t('← Rentals')}</a>
+    <article class="card agreement stack">${agreementHtml(getLang(), d)}</article>
+    <button class="btn secondary" id="print">${t('Print or save as PDF')}</button>`);
+  document.getElementById('print').onclick = () => window.print();
 }
 
 // ---------- ratings ----------

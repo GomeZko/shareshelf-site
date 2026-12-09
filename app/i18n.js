@@ -130,6 +130,9 @@ const ET = {
   'Home district': 'Kodune linnaosa', 'Not set': 'Määramata', 'Save profile': 'Salvesta profiil', 'Your items': 'Sinu asjad',
   'hidden': 'peidetud', 'Edit': 'Muuda', 'You have not listed anything yet.': 'Sa pole veel midagi lisanud.', 'Sign out': 'Logi välja',
   'Profile saved.': 'Profiil salvestatud.',
+  'I agree to the <a href="../agreement.html" target="_blank">rental agreement</a>.': 'Nõustun <a href="../agreement.html" target="_blank">rendilepinguga</a>.',
+  'By confirming, you accept the <a href="../agreement.html" target="_blank">rental agreement</a>.': 'Kinnitades nõustud <a href="../agreement.html" target="_blank">rendilepinguga</a>.',
+  'Agreement': 'Leping', 'Print or save as PDF': 'Prindi või salvesta PDF-ina',
 };
 
 const RU = {
@@ -244,6 +247,9 @@ const RU = {
   'Home district': 'Мой район', 'Not set': 'Не выбран', 'Save profile': 'Сохранить профиль', 'Your items': 'Ваши вещи',
   'hidden': 'скрыто', 'Edit': 'Изменить', 'You have not listed anything yet.': 'Вы пока ничего не разместили.', 'Sign out': 'Выйти',
   'Profile saved.': 'Профиль сохранён.',
+  'I agree to the <a href="../agreement.html" target="_blank">rental agreement</a>.': 'Я согласен(на) с <a href="../agreement.html" target="_blank">договором аренды</a>.',
+  'By confirming, you accept the <a href="../agreement.html" target="_blank">rental agreement</a>.': 'Подтверждая, вы принимаете <a href="../agreement.html" target="_blank">договор аренды</a>.',
+  'Agreement': 'Договор', 'Print or save as PDF': 'Распечатать или сохранить PDF',
 };
 
 const DICT = { et: ET, ru: RU };

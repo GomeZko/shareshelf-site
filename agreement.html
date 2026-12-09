@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ShareShelf · Rental agreement</title>
+<meta name="description" content="The rental agreement between owner and renter on ShareShelf.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Onest:wght@400..700&display=swap">
+<style>
+:root{
+  --bg:#FBFAFF; --surface:#FFFFFF; --ink:#160F33; --muted:#6E6890; --pine:#5B2EFF; --pine-soft:#E4DCFF; --sun:#FFD23F; --line:#160F33; --on-pine:#FFFFFF;
+  --display:'Bricolage Grotesque','Arial Black',Arial,sans-serif; --body:'Onest','Segoe UI',Arial,sans-serif;
+  color-scheme:light; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px)
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0E0A20;--surface:#1E1642;--ink:#F1EDFF;--muted:#B3ACD3;--pine:#9B85FF;--pine-soft:#2A2152;--line:#3B3360;--on-pine:#0E0A20;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E0A20;--surface:#1E1642;--ink:#F1EDFF;--muted:#B3ACD3;--pine:#9B85FF;--pine-soft:#2A2152;--line:#3B3360;--on-pine:#0E0A20;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid color-mix(in srgb, var(--line) 15%, transparent)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:14px}
+.logo{font-family:var(--display);font-weight:800;font-size:22px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px}
+.logo-mark{width:30px;height:30px;border-radius:8px;background:var(--pine);display:grid;place-items:center}
+.logo-mark span{display:block;width:16px;height:3px;background:var(--sun);box-shadow:0 -6px 0 var(--sun),0 6px 0 var(--sun)}
+.lang-switch{display:inline-flex;border:2px solid var(--line);border-radius:999px;overflow:hidden;background:var(--surface);height:42px}
+.lang-switch button{all:unset;cursor:pointer;padding:0 12px;display:grid;place-items:center;font:700 14px var(--body);color:var(--muted)}
+.lang-switch button[aria-pressed="true"]{background:var(--pine);color:var(--on-pine)}
+.lang-switch button:focus-visible{outline:3px solid var(--sun);outline-offset:-3px}
+main{padding-block:48px 72px}
+h1{font-family:var(--display);font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 8px;letter-spacing:-1px}
+h2{font-family:var(--display);font-size:22px;margin:32px 0 8px}
+p,li{color:var(--muted)}
+ul{padding-left:20px}
+a{color:var(--pine)}
+.updated{font-size:14px;color:var(--muted);margin:0 0 24px}
+.back{display:inline-block;margin-top:36px;font-weight:700}
+article[hidden]{display:none}
+.clauses{padding-left:20px}.clauses li{margin:0 0 10px}.small{font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="./"><span class="logo-mark" aria-hidden="true"><span></span></span>ShareShelf</a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="et" aria-pressed="false">ET</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+
+<article lang="en" data-lang="en">
+
+    <h1>Rental agreement</h1>
+    <p class="muted">This agreement is between the owner and the renter named below. It is made through ShareShelf (shareshelf.ee), which connects the parties and processes payments. ShareShelf is not a party to the rental and does not own the item.</p>
+    
+    <ol class="clauses"><li><b>The item.</b> The owner rents the item described above to the renter for the agreed period. The owner confirms that they own the item, that it is safe and that it works as described in the listing.</li><li><b>Price and payment.</b> The renter pays the rent and the ShareShelf service fee by card in the app. The owner receives the full rent.</li><li><b>Deposit.</b> The deposit is held on the renter’s card and released after the return check. The owner may keep part or all of the deposit only to cover damage or missing parts, and must describe the damage in the return check.</li><li><b>Handover.</b> At pickup and at return both parties check the item in the app and take photos. These checks and photos are the record of the item’s condition.</li><li><b>Use of the item.</b> The renter uses the item with care and only for its normal purpose, does not lend or rent it to anyone else, and follows the owner’s instructions.</li><li><b>Return.</b> The renter returns the item on the last day of the rental, clean and complete, at the agreed place and time. A later return must be agreed in the chat.</li><li><b>Damage, loss and theft.</b> The renter is responsible for the item from pickup until return. If the item is damaged beyond normal wear, the renter pays the reasonable repair cost, and the deposit is used first. If the item is lost, stolen or not returned, the renter pays the item value stated above, minus any deposit already kept.</li><li><b>Cancellation.</b> Before pickup the renter can cancel at no cost and the card hold is released. If the item does not work or is clearly not as described, the renter does not have to accept it, and the rent and fee are refunded.</li><li><b>Disputes.</b> The parties first try to agree in the chat. If they cannot, they write to hello@shareshelf.ee and ShareShelf helps to find a fair solution. Estonian law applies.</li><li><b>Acceptance.</b> The renter accepts this agreement by sending the booking request, and the owner by confirming the booking. The ShareShelf terms of use also apply.</li></ol>
+    <p class="muted small">Pilot version, December 2026.</p>
+  <p>The details of each rental (people, item, dates, prices) are filled in automatically in the app under Rentals → Agreement. See also our <a href="terms.html">terms of use</a>.</p>
+  <a class="back" href="./">← Back to ShareShelf</a>
+</article>
+
+<article lang="et" data-lang="et" hidden>
+
+    <h1>Rendileping</h1>
+    <p class="muted">See leping on sõlmitud allpool nimetatud omaniku ja rentija vahel. Leping sõlmitakse ShareShelfi (shareshelf.ee) kaudu, mis viib pooled kokku ja vahendab makseid. ShareShelf ei ole rendi pool ega asja omanik.</p>
+    
+    <ol class="clauses"><li><b>Asi.</b> Omanik annab ülal kirjeldatud asja rentijale kokkulepitud perioodiks rendile. Omanik kinnitab, et asi kuulub talle, on ohutu ja töötab nii, nagu kuulutuses kirjeldatud.</li><li><b>Hind ja makse.</b> Rentija maksab rendi ja ShareShelfi teenustasu rakenduses kaardiga. Omanik saab kogu rendisumma.</li><li><b>Tagatis.</b> Tagatis broneeritakse rentija kaardil ja vabastatakse pärast tagastamise kontrolli. Omanik võib tagatise osaliselt või täielikult endale jätta ainult kahjustuste või puuduvate osade katteks ning peab kahjustuse tagastamise kontrollis kirjeldama.</li><li><b>Üleandmine.</b> Üleandmisel ja tagastamisel kontrollivad mõlemad pooled asja rakenduses ja teevad fotod. Need kontrollid ja fotod näitavad asja seisukorda.</li><li><b>Asja kasutamine.</b> Rentija kasutab asja hoolikalt ja ainult selle tavapärasel otstarbel, ei laena ega rendi seda kellelegi teisele ning järgib omaniku juhiseid.</li><li><b>Tagastamine.</b> Rentija tagastab asja rendi viimasel päeval puhta ja komplektsena kokkulepitud kohas ja ajal. Hilisem tagastamine tuleb kokku leppida vestluses.</li><li><b>Kahjustus, kaotsiminek ja vargus.</b> Rentija vastutab asja eest üleandmisest tagastamiseni. Kui asi saab kahjustada üle tavapärase kulumise, maksab rentija mõistlikud parandamise kulud ning esmalt kasutatakse tagatist. Kui asi läheb kaotsi, varastatakse või jääb tagastamata, maksab rentija ülal märgitud asja väärtuse, millest arvatakse maha juba kinni peetud tagatis.</li><li><b>Tühistamine.</b> Enne üleandmist saab rentija broneeringu tasuta tühistada ja kaardi broneering vabastatakse. Kui asi ei tööta või ei vasta selgelt kirjeldusele, ei pea rentija seda vastu võtma ning rent ja teenustasu makstakse tagasi.</li><li><b>Vaidlused.</b> Pooled püüavad esmalt vestluses kokku leppida. Kui see ei õnnestu, kirjutavad nad aadressile hello@shareshelf.ee ja ShareShelf aitab leida õiglase lahenduse. Kohaldatakse Eesti õigust.</li><li><b>Nõustumine.</b> Rentija nõustub lepinguga broneerimissoovi saatmisel ja omanik broneeringu kinnitamisel. Kehtivad ka ShareShelfi kasutustingimused.</li></ol>
+    <p class="muted small">Pilootversioon, detsember 2026.</p>
+  <p>Iga rendi andmed (pooled, asi, kuupäevad, hinnad) täidetakse automaatselt rakenduses: Rendid → Leping. Vaata ka meie <a href="terms.html">kasutustingimusi</a>.</p>
+  <a class="back" href="./">← Tagasi ShareShelfi</a>
+</article>
+
+<article lang="ru" data-lang="ru" hidden>
+
+    <h1>Договор аренды</h1>
+    <p class="muted">Этот договор заключается между владельцем и арендатором, указанными ниже, через ShareShelf (shareshelf.ee). ShareShelf соединяет стороны и проводит оплату, но не является стороной аренды и не владеет вещью.</p>
+    
+    <ol class="clauses"><li><b>Вещь.</b> Владелец сдаёт арендатору вещь, описанную выше, на согласованный срок. Владелец подтверждает, что вещь принадлежит ему, безопасна и работает так, как описано в объявлении.</li><li><b>Цена и оплата.</b> Арендатор оплачивает аренду и сервисный сбор ShareShelf картой в приложении. Владелец получает всю сумму аренды.</li><li><b>Залог.</b> Залог блокируется на карте арендатора и снимается после проверки при возврате. Владелец может удержать часть или весь залог только за повреждения или недостающие части и должен описать повреждение в проверке при возврате.</li><li><b>Передача.</b> При выдаче и возврате обе стороны проверяют вещь в приложении и делают фото. Эти проверки и фото фиксируют состояние вещи.</li><li><b>Пользование.</b> Арендатор пользуется вещью бережно и только по назначению, не передаёт и не сдаёт её другим и следует указаниям владельца.</li><li><b>Возврат.</b> Арендатор возвращает вещь в последний день аренды, чистой и комплектной, в согласованном месте и времени. Более поздний возврат нужно согласовать в чате.</li><li><b>Повреждение, утрата и кража.</b> Арендатор отвечает за вещь с момента выдачи до возврата. Если вещь повреждена сверх обычного износа, арендатор оплачивает разумную стоимость ремонта, в первую очередь из залога. Если вещь утеряна, украдена или не возвращена, арендатор платит указанную выше стоимость вещи за вычетом уже удержанного залога.</li><li><b>Отмена.</b> До выдачи арендатор может бесплатно отменить бронь, блокировка на карте снимается. Если вещь не работает или явно не соответствует описанию, арендатор может её не принимать, а аренда и сбор возвращаются.</li><li><b>Споры.</b> Стороны сначала пытаются договориться в чате. Если не получается, они пишут на hello@shareshelf.ee, и ShareShelf помогает найти справедливое решение. Применяется право Эстонии.</li><li><b>Согласие.</b> Арендатор принимает договор, отправляя запрос на бронь, а владелец — подтверждая бронь. Также действуют условия использования ShareShelf.</li></ol>
+    <p class="muted small">Пилотная версия, декабрь 2026.</p>
+  <p>Данные каждой аренды (стороны, вещь, даты, цены) подставляются автоматически в приложении: «Аренды» → «Договор». См. также <a href="terms.html">условия использования</a>.</p>
+  <a class="back" href="./">← Вернуться на ShareShelf</a>
+</article>
+</main>
+<script>
+(function(){
+  var root = document.documentElement;
+  function get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+  var theme = get('ss-theme'); if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+  var langs = ['en', 'et', 'ru'];
+  function apply(lang){
+    document.querySelectorAll('article[data-lang]').forEach(function(a){ a.hidden = a.getAttribute('data-lang') !== lang; });
+    document.querySelectorAll('.lang-switch button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'); });
+    root.lang = lang;
+  }
+  document.querySelectorAll('.lang-switch button').forEach(function(b){ b.addEventListener('click', function(){ set('ss-lang', b.dataset.lang); apply(b.dataset.lang); }); });
+  var start = get('ss-lang');
+  if (langs.indexOf(start) < 0) { var n = (navigator.language || 'en').slice(0, 2).toLowerCase(); start = langs.indexOf(n) >= 0 ? n : 'en'; }
+  apply(start);
+})();
+</script>
+</body>
+</html>
