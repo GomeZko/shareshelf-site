@@ -48,6 +48,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Open the item and send a booking request.', want_cta: 'See the item',
     exp_subject: 'Is your item still available?', exp_heading: 'Is it still available?', exp_line: 'These listings will soon be hidden from the catalogue, because nothing has changed in them for a while:',
     exp_next: 'Still renting them out? Open your profile and tap “Still available”. It takes one tap.', exp_item: '{title}: hidden after {date}', exp_cta: 'Open my items',
+    rem_subject: 'Your listing was removed: {title}', rem_heading: 'Your listing was removed', rem_line: 'The ShareShelf team removed {title} from the catalogue.',
+    rem_why: 'Reason: {why}', rem_note: 'Comment from the team: “{msg}”', rem_ask: 'Think this is a mistake? Just reply to this email.', rem_cta: 'See the rules',
+    why_prohibited: 'prohibited item', why_fake: 'fake or misleading listing', why_photos: 'bad photos or description', why_duplicate: 'duplicate listing', why_unsafe: 'broken or unsafe item', why_wrong_price: 'wrong price or value', why_owner_request: 'you asked us to remove it', why_other: 'other reason',
   },
   et: {
     there: 'sõber', someone: 'Keegi', user: 'ShareShelfi kasutaja', photo: 'Saatis foto',
@@ -65,6 +68,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Ava ese ja saada broneeringusoov.', want_cta: 'Vaata eset',
     exp_subject: 'Kas sinu ese on veel saadaval?', exp_heading: 'Kas see on veel saadaval?', exp_line: 'Need kuulutused peidetakse varsti kataloogist, sest neis pole mõnda aega midagi muutunud:',
     exp_next: 'Rendid neid veel välja? Ava profiil ja vajuta „Endiselt saadaval“.', exp_item: '{title}: peidetakse pärast {date}', exp_cta: 'Ava minu asjad',
+    rem_subject: 'Sinu kuulutus eemaldati: {title}', rem_heading: 'Sinu kuulutus eemaldati', rem_line: 'ShareShelfi meeskond eemaldas kuulutuse {title} kataloogist.',
+    rem_why: 'Põhjus: {why}', rem_note: 'Meeskonna kommentaar: „{msg}“', rem_ask: 'Kas see on eksitus? Vasta lihtsalt sellele kirjale.', rem_cta: 'Vaata reegleid',
+    why_prohibited: 'keelatud ese', why_fake: 'võlts või eksitav kuulutus', why_photos: 'halvad fotod või kirjeldus', why_duplicate: 'korduv kuulutus', why_unsafe: 'katkine või ohtlik ese', why_wrong_price: 'vale hind või väärtus', why_owner_request: 'palusid selle eemaldada', why_other: 'muu põhjus',
   },
   ru: {
     there: 'друг', someone: 'Кто-то', user: 'Пользователь ShareShelf', photo: 'Отправил(а) фото',
@@ -82,6 +88,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Откройте вещь и отправьте запрос на аренду.', want_cta: 'Посмотреть вещь',
     exp_subject: 'Ваша вещь ещё доступна?', exp_heading: 'Вещь ещё доступна?', exp_line: 'Эти объявления скоро скроются из каталога, потому что в них давно ничего не менялось:',
     exp_next: 'Всё ещё сдаёте? Откройте профиль и нажмите «Ещё доступно».', exp_item: '{title}: скроется после {date}', exp_cta: 'Открыть мои вещи',
+    rem_subject: 'Ваше объявление удалено: {title}', rem_heading: 'Ваше объявление удалено', rem_line: 'Команда ShareShelf удалила {title} из каталога.',
+    rem_why: 'Причина: {why}', rem_note: 'Комментарий команды: «{msg}»', rem_ask: 'Считаете, что это ошибка? Просто ответьте на это письмо.', rem_cta: 'Посмотреть правила',
+    why_prohibited: 'запрещённая вещь', why_fake: 'фейковое или вводящее в заблуждение объявление', why_photos: 'плохие фото или описание', why_duplicate: 'повторное объявление', why_unsafe: 'сломанная или небезопасная вещь', why_wrong_price: 'неверная цена или стоимость', why_owner_request: 'вы попросили удалить', why_other: 'другая причина',
   },
 };
 // Fills {name} placeholders. Values go in as given: escape HTML before passing when needed.
@@ -179,7 +188,37 @@ Deno.serve(async (req) => {
     const caller = auth?.user;
     if (!caller) return json({ error: 'Not signed in' }, 401);
     const { type, id } = body ?? {};
-    if (!['booking', 'message', 'wanted'].includes(type) || typeof id !== 'string') return json({ error: 'Bad request' }, 400);
+    if (!['booking', 'message', 'wanted', 'removed'].includes(type) || typeof id !== 'string') return json({ error: 'Bad request' }, 400);
+
+    // The team removed a listing: tell the owner why. Sent even if the owner turned notifications off,
+    // because it is a decision about their account, not a reminder.
+    if (type === 'removed') {
+      const { data: member } = await admin.from('team_members').select('user_id').eq('user_id', caller.id).maybeSingle();
+      if (!member) return json({ error: 'Team only' }, 403);
+      const { data: r } = await admin.from('item_removals').select('*').eq('id', id).maybeSingle();
+      if (!r?.owner_id) return json({ error: 'Removal not found' }, 404);
+      if (r.emailed_at) return json({ skipped: 'already sent' });
+      const to = await recipient(r.owner_id);
+      if (!to.email) return json({ skipped: 'owner has no email' });
+      const L = to.lang;
+      // Claim it first, so two clicks cannot send two emails; give the claim back if sending fails.
+      const { data: claimed } = await admin.from('item_removals').update({ emailed_at: new Date().toISOString() }).eq('id', r.id).is('emailed_at', null).select('id');
+      if (!claimed?.length) return json({ skipped: 'already sent' });
+      try {
+        // 'other' has no useful name of its own, the comment says it.
+        const lines = [tr(L, 'rem_line', { title: `<b>${esc(r.title)}</b>` })];
+        if (r.reason_code !== 'other') lines.push(tr(L, 'rem_why', { why: `<b>${esc(tr(L, `why_${r.reason_code}`))}</b>` }));
+        if (r.reason) lines.push(r.reason_code === 'other' ? tr(L, 'rem_why', { why: `<b>${esc(r.reason)}</b>` }) : tr(L, 'rem_note', { msg: esc(r.reason) }));
+        lines.push(tr(L, 'rem_ask'));
+        const res = await send(to.email, tr(L, 'rem_subject', { title: String(r.title) }),
+          layout(L, tr(L, 'rem_heading'), lines, tr(L, 'rem_cta'), 'https://shareshelf.ee/terms.html'));
+        if (!('sent' in res)) await admin.from('item_removals').update({ emailed_at: null }).eq('id', r.id);
+        return json(res);
+      } catch (err) {
+        await admin.from('item_removals').update({ emailed_at: null }).eq('id', r.id);
+        throw err;
+      }
+    }
 
     if (type === 'wanted') {
       const { data: w } = await admin.from('wanted').select('*, items(id,title,owner_id)').eq('id', id).single();

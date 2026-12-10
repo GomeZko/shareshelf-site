@@ -2,12 +2,12 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=24';
-import { agreementHtml } from './agreement.js?v=24';
-import { statsHtml, mountTeamItems } from './pilot.js?v=24';
+import { t, getLang, setLang, locale } from './i18n.js?v=25';
+import { agreementHtml } from './agreement.js?v=25';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=25';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-10.1';
+const APP_VERSION = '2026-12-10.2';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -469,7 +469,7 @@ async function renderWantedNew() {
 
 // ---------- pilot dashboard (team only) ----------
 async function renderPilot() {
-  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
+  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
   const { data: s, error } = await sb.rpc('pilot_stats');
   const box = document.getElementById('pilot'); if (!box) return;
   if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
@@ -539,7 +539,7 @@ async function renderItem(id) {
   ]);
   // Removed by the team? Then show the owner why.
   const removal = it.archived && it.owner_id === me.id
-    ? (await sb.from('item_removals').select('reason').eq('item_id', it.id).order('created_at', { ascending: false }).limit(1).maybeSingle()).data : null;
+    ? (await sb.from('item_removals').select('reason_code,reason').eq('item_id', it.id).order('created_at', { ascending: false }).limit(1).maybeSingle()).data : null;
   const busyDates = busyRes.data || [];
   const range = (r) => r.start_date === r.end_date ? fmtDate(r.start_date) : `${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}`;
   const ratings = rev.data || [];
@@ -563,7 +563,7 @@ async function renderItem(id) {
       <div class="fact"><span>${esc(it.district)}</span></div>
     </div>
     ${mine ? `<div class="card stack">
-      <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: removal.reason })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
+      <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: reasonText(removal) })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
       ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
     </div>` : !it.profiles?.verified_at ? `
     <div class="card stack"><p>${t('This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.')}</p></div>` : `
