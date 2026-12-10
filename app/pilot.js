@@ -1,5 +1,5 @@
 // Pilot dashboard markup, shared by the app (#/pilot) and the team page (admin.html).
-import { t, locale } from './i18n.js?v=26';
+import { t, locale } from './i18n.js?v=27';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);

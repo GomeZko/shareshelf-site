@@ -322,6 +322,9 @@ const ET = {
   "Update": "Uuenda",
   "Add my location": "Lisa minu asukoht",
   "This place is outside the Tallinn area.": "See koht jääb Tallinna piirkonnast välja.",
+  "New: see how far each item is from you. Tap “Nearest first”.": "Uus: vaata, kui kaugel asjad sinust on. Vajuta „Lähemad enne“.",
+  "Close": "Sulge",
+  "A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.": "Kuulutus peidetakse, kui 30 päeva jooksul midagi ei muutu. Päevi jäänud: {n}. Nädal enne seda saad seda profiilis pikendada.",
 };
 
 const RU = {
@@ -628,6 +631,9 @@ const RU = {
   "Update": "Обновить",
   "Add my location": "Указать моё место",
   "This place is outside the Tallinn area.": "Это место за пределами Таллинна.",
+  "New: see how far each item is from you. Tap “Nearest first”.": "Новое: узнайте, как далеко от вас вещи. Нажмите «Сначала ближайшие».",
+  "Close": "Закрыть",
+  "A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.": "Объявление скроется через 30 дней без изменений. Осталось дней: {n}. За неделю до этого его можно продлить в профиле.",
 };
 
 const DICT = { et: ET, ru: RU };

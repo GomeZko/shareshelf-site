@@ -4,8 +4,8 @@
 // accounts listed in public.team_members (see supabase/009_busy_dates_wanted_pilot.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang } from './i18n.js?v=26';
-import { statsHtml, mountTeamItems } from './pilot.js?v=26';
+import { t, getLang, setLang } from './i18n.js?v=27';
+import { statsHtml, mountTeamItems } from './pilot.js?v=27';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'ss-team-auth', persistSession: true } });
 const view = document.getElementById('view');

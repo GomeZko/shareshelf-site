@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=26';
-import { agreementHtml } from './agreement.js?v=26';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText } from './geo.js?v=26';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=26';
+import { t, getLang, setLang, locale } from './i18n.js?v=27';
+import { agreementHtml } from './agreement.js?v=27';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText } from './geo.js?v=27';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=27';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-11.1';
+const APP_VERSION = '2026-12-11.2';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -249,7 +249,7 @@ const routes = [
 async function router() {
   const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
   if (!me && path !== '/login' && path !== '/welcome') { location.hash = '#/login'; return; }
-  tabs.hidden = !me;
+  tabs.hidden = !me || path === '/welcome';
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
   const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts|pilot)/.test(path) ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
@@ -345,6 +345,30 @@ const WELCOME = [
   { h: 'Rent out what you rarely use', p: 'Verify your identity with Stripe once, list an item, and the rent goes straight to your bank account.' },
 ];
 const TENT_SVG = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M10 70 60 10l50 60z" fill="var(--brand)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M60 10 46 70h28z" fill="var(--sun)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M4 70h112" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/></svg>`;
+// One short picture per step. The CSS animates it once; without animations the final picture shows right away.
+const LOCK_SVG = (open) => `<svg class="sc-lock${open ? ' open' : ''}" viewBox="0 0 52 60"><path class="shackle" d="M15 30V19a11 11 0 0 1 22 0v11" fill="none" stroke="var(--on-bright)" stroke-width="5" stroke-linecap="round"/><rect x="6" y="27" width="40" height="29" rx="8" fill="var(--sun)" stroke="var(--on-bright)" stroke-width="3"/><circle cx="26" cy="41" r="4" fill="var(--on-bright)"/></svg>`;
+function tagScene(step) {
+  if (step === 0) { // the nearest item moves to the top
+    const row = (cls, dist, pic = '') => `<div class="sc-row ${cls}"><i>${pic}</i><u></u><b>${dist}</b></div>`;
+    return `<div class="sc-list">${row('r1', t('less than 1 km'), TENT_SVG)}${row('r2', t('≈ {n} km', { n: 2 }))}${row('r3', t('≈ {n} km', { n: 5 }))}</div>`;
+  }
+  if (step === 1) return `<div class="sc-pay"><div class="sc-cal">${Array.from({ length: 15 }, (_, i) => `<i${i === 6 ? ' class="d1"' : i === 7 ? ' class="d2"' : ''}></i>`).join('')}</div>${LOCK_SVG(false)}</div>`;
+  if (step === 2) return `${TENT_SVG}<span class="sc-frame"></span><span class="sc-flash"></span>`;
+  if (step === 3) return `<div class="sc-back">${LOCK_SVG(true)}<div class="sc-stars">${'<i>★</i>'.repeat(5)}</div></div>`;
+  return `<div class="sc-shop"><i></i><i></i><i></i><i class="mine">${TENT_SVG}</i></div>`;
+}
+function countUp(el, to) {
+  if (!el || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const t0 = performance.now() + 700;
+  const tick = (now) => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, Math.max(0, (now - t0) / 900));
+    el.textContent = eur(Math.round(to * k));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  el.textContent = eur(0);
+  requestAnimationFrame(tick);
+}
 function tagBody(step) {
   const line = (a, b) => `<div class="tag-line"><span>${a}</span><b>${b}</b></div>`;
   const tick = (a) => `<div class="tag-check"><span aria-hidden="true">✓</span>${a}</div>`;
@@ -352,7 +376,7 @@ function tagBody(step) {
   if (step === 1) return line(t('Rent, 2 days'), eur(16)) + line(t('Deposit held'), eur(30)) + `<i class="stamp">${t('Paid')}</i>`;
   if (step === 2) return tick(t('The item works')) + tick(t('All parts and accessories are there')) + tick(t('Photos taken'));
   if (step === 3) return line(t('Deposit hold'), t('released')) + line(t('Your rating'), '★★★★★') + `<i class="stamp">${t('Returned')}</i>`;
-  return line(t('You earn'), eur(16)) + line(t('Paid to'), t('your bank')) + `<i class="stamp mint">✓ ${t('Verified')}</i>`;
+  return line(t('You earn'), `<span class="earn" id="w-earn">${eur(16)}</span>`) + line(t('Paid to'), t('your bank')) + `<i class="stamp mint">✓ ${t('Verified')}</i>`;
 }
 async function renderWelcome() {
   let step = 0;
@@ -360,7 +384,7 @@ async function renderWelcome() {
     <div class="welcome-top"><span class="muted small" id="w-count"></span><button class="link" id="w-skip">${t('Skip')}</button></div>
     <div class="tag-stage"><article class="tag" id="w-tag" aria-hidden="true">
       <span class="tag-hole"></span>
-      <div class="tag-pic">${TENT_SVG}</div>
+      <div class="tag-pic" id="w-pic"></div>
       <div class="tag-head"><b>${t('Tent for 4')}</b><span class="tag-price">${eur(8)} <small>${t('per day')}</small></span></div>
       <div class="tag-body" id="w-body"></div>
     </article></div>
@@ -373,7 +397,9 @@ async function renderWelcome() {
     step = Math.max(0, Math.min(WELCOME.length - 1, i));
     const tag = document.getElementById('w-tag'); if (!tag) return;
     tag.dataset.step = step;
+    document.getElementById('w-pic').innerHTML = tagScene(step);
     document.getElementById('w-body').innerHTML = tagBody(step);
+    countUp(document.getElementById('w-earn'), 16);
     document.getElementById('w-h').textContent = t(WELCOME[step].h);
     document.getElementById('w-p').textContent = t(WELCOME[step].p);
     document.getElementById('w-count').textContent = t('Step {n} of {total}', { n: step + 1, total: WELCOME.length });
@@ -480,6 +506,9 @@ async function renderPilot() {
 }
 
 // ---------- explore ----------
+// Tips for new features, each shown until it is closed or used.
+const seenTip = (id) => { try { return localStorage.getItem('ss-tip-' + id) === '1'; } catch { return true; } };
+const markTip = (id) => { try { localStorage.setItem('ss-tip-' + id, '1'); } catch { /* private mode */ } };
 let homeFilter = { q: '', cat: 'All' };
 async function renderHome() {
   setView(`
@@ -489,6 +518,7 @@ async function renderHome() {
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
       <button class="chip" id="near" style="align-self:flex-start" aria-pressed="${!!myPos()}">${t('Nearest first')}</button>
+      ${seenTip('near') || myPos() ? '' : `<p class="note tip" id="tip-near"><span>${t('New: see how far each item is from you. Tap “Nearest first”.')}</span><button class="link" aria-label="${t('Close')}">✕</button></p>`}
     </div>
     <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>
     <section id="wanted" class="stack"></section>`);
@@ -525,9 +555,12 @@ async function renderHome() {
   draw();
   const near = document.getElementById('near');
   if (!near) return; // left the page while loading
+  const closeTip = () => { markTip('near'); document.getElementById('tip-near')?.remove(); };
+  document.querySelector('#tip-near button')?.addEventListener('click', closeTip);
   const drawNear = () => { near.setAttribute('aria-pressed', String(!!myPos())); draw(); };
   restore().then((ok) => { if (ok && near.isConnected) drawNear(); });
   near.addEventListener('click', async () => {
+    closeTip();
     if (myPos()) { turnOff(); drawNear(); return; }
     near.disabled = true; near.textContent = t('Finding you…');
     try { await turnOn(); } catch (err) { toast(locateError(err), true); }
@@ -582,6 +615,7 @@ async function renderItem(id) {
     </div>
     ${mine ? `<div class="card stack">
       <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: reasonText(removal) })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
+      ${it.is_active && !it.archived ? `<p class="muted small">${t('A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.', { n: daysLeft(it) })}</p>` : ''}
       ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
     </div>` : !it.profiles?.verified_at ? `
     <div class="card stack"><p>${t('This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.')}</p></div>` : `
@@ -1260,6 +1294,7 @@ async function renderMe() {
         <div class="row small"><a class="link" href="#/edit/${i.id}">${t('Edit')}</a><button class="link" data-toggle="${i.id}">${t(i.is_active ? 'Hide' : 'Show again')}</button><button class="link danger-link" data-del="${i.id}">${t('Delete')}</button></div>
       </div>`).join('') : `<p class="muted">${t('You have not listed anything yet.')} <a href="#/new">${t('List an item')}</a></p>`}
     </section>
+    <p class="center"><a class="link" href="#/welcome">${t('How ShareShelf works')}</a></p>
     <button class="btn danger block" id="out">${t('Sign out')}</button>`);
   document.getElementById('pf').addEventListener('submit', async (e) => {
     e.preventDefault();

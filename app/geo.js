@@ -1,6 +1,6 @@
 // Distance to items. The renter's position stays on this device and is never sent anywhere.
 // Items carry only the centre of a ~500 m square (see supabase/014_item_area.sql).
-import { t, locale } from './i18n.js?v=26';
+import { t, locale } from './i18n.js?v=27';
 
 let pos = null; // renter's position, in memory only
 export const myPos = () => pos;
