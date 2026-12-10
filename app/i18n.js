@@ -310,6 +310,18 @@ const ET = {
   "The owner gets an email with the reason. The item leaves the catalogue for good; past rentals are kept.": "Omanik saab põhjusega kirja. Asi kaob kataloogist jäädavalt, varasemad rendid jäävad alles.",
   "Listing removed. The owner got an email.": "Kuulutus eemaldatud. Omanikule saadeti kiri.",
   "Listing removed, but the email was not sent.": "Kuulutus eemaldatud, aga kirja ei saadetud.",
+  "Nearest first": "Lähemad enne",
+  "Finding you…": "Otsin asukohta…",
+  "less than 1 km": "alla 1 km",
+  "≈ {n} km": "≈ {n} km",
+  "Location is off. Allow it for ShareShelf in your browser settings.": "Asukoht on keelatud. Luba see ShareShelfile brauseri seadetes.",
+  "Could not find your location. Please try again.": "Asukohta ei õnnestunud leida. Proovi uuesti.",
+  "How far is it?": "Kui kaugel see on?",
+  "Neighbours will see roughly how far your item is. Tap when you are where the item is. We keep only an approximate spot (about 500 m), never your address.": "Naabrid näevad, kui kaugel asi umbes on. Vajuta siis, kui oled asja juures. Salvestame ainult ligikaudse koha (umbes 500 m), mitte sinu aadressi.",
+  "Place added": "Koht lisatud",
+  "Update": "Uuenda",
+  "Add my location": "Lisa minu asukoht",
+  "This place is outside the Tallinn area.": "See koht jääb Tallinna piirkonnast välja.",
 };
 
 const RU = {
@@ -604,6 +616,18 @@ const RU = {
   "The owner gets an email with the reason. The item leaves the catalogue for good; past rentals are kept.": "Владелец получит письмо с причиной. Вещь исчезнет из каталога навсегда, прошлые аренды сохранятся.",
   "Listing removed. The owner got an email.": "Объявление удалено. Владельцу отправлено письмо.",
   "Listing removed, but the email was not sent.": "Объявление удалено, но письмо не отправлено.",
+  "Nearest first": "Сначала ближайшие",
+  "Finding you…": "Ищем вас…",
+  "less than 1 km": "меньше 1 км",
+  "≈ {n} km": "≈ {n} км",
+  "Location is off. Allow it for ShareShelf in your browser settings.": "Геолокация запрещена. Разрешите её для ShareShelf в настройках браузера.",
+  "Could not find your location. Please try again.": "Не удалось определить место. Попробуйте ещё раз.",
+  "How far is it?": "Далеко ли вещь?",
+  "Neighbours will see roughly how far your item is. Tap when you are where the item is. We keep only an approximate spot (about 500 m), never your address.": "Соседи увидят, как далеко примерно ваша вещь. Нажмите, когда будете рядом с ней. Мы сохраним только примерное место (около 500 м), а не адрес.",
+  "Place added": "Место указано",
+  "Update": "Обновить",
+  "Add my location": "Указать моё место",
+  "This place is outside the Tallinn area.": "Это место за пределами Таллинна.",
 };
 
 const DICT = { et: ET, ru: RU };

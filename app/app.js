@@ -2,12 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=25';
-import { agreementHtml } from './agreement.js?v=25';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=25';
+import { t, getLang, setLang, locale } from './i18n.js?v=26';
+import { agreementHtml } from './agreement.js?v=26';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText } from './geo.js?v=26';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=26';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-10.2';
+const APP_VERSION = '2026-12-11.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -347,7 +348,7 @@ const TENT_SVG = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M10 70 6
 function tagBody(step) {
   const line = (a, b) => `<div class="tag-line"><span>${a}</span><b>${b}</b></div>`;
   const tick = (a) => `<div class="tag-check"><span aria-hidden="true">✓</span>${a}</div>`;
-  if (step === 0) return line(t('Deposit'), eur(30)) + line(t('Distance'), t('{m} m away', { m: 350 }));
+  if (step === 0) return line(t('Deposit'), eur(30)) + line(t('Distance'), t('less than 1 km'));
   if (step === 1) return line(t('Rent, 2 days'), eur(16)) + line(t('Deposit held'), eur(30)) + `<i class="stamp">${t('Paid')}</i>`;
   if (step === 2) return tick(t('The item works')) + tick(t('All parts and accessories are there')) + tick(t('Photos taken'));
   if (step === 3) return line(t('Deposit hold'), t('released')) + line(t('Your rating'), '★★★★★') + `<i class="stamp">${t('Returned')}</i>`;
@@ -487,13 +488,14 @@ async function renderHome() {
       <h1>${t('What do you need?')}</h1>
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
+      <button class="chip" id="near" style="align-self:flex-start" aria-pressed="${!!myPos()}">${t('Nearest first')}</button>
     </div>
     <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>
     <section id="wanted" class="stack"></section>`);
   showNextUp().catch((err) => console.warn("next up", err));
   showWanted().catch((err) => console.warn("wanted", err));
   const { data, error } = await sb.from('items')
-    .select('id,title,category,price_per_day,district,photo_paths,owner_id,profiles(display_name,verified_at)')
+    .select('id,title,category,price_per_day,district,area_lat,area_lng,photo_paths,owner_id,profiles(display_name,verified_at)')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
   document.getElementById('list')?.removeAttribute('aria-busy');
@@ -504,6 +506,10 @@ async function renderHome() {
     const q = homeFilter.q.toLowerCase();
     const list = data.filter((i) => (homeFilter.cat === 'All' || i.category === homeFilter.cat) &&
       (!q || (i.title + ' ' + i.category + ' ' + i.district).toLowerCase().includes(q)));
+    if (myPos()) { // nearest first; items without a place stay at the end, newest first
+      const km = new Map(list.map((i) => [i, distanceKm(i) ?? 1e9]));
+      list.sort((a, b) => km.get(a) - km.get(b));
+    }
     const el = document.getElementById('list');
     if (!el) return;
     if (!list.length) {
@@ -513,10 +519,21 @@ async function renderHome() {
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
       <a class="item-card" href="#/item/${i.id}">
         <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(t(i.category))}</div>
-        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
+        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : distanceText(i) ? ' · ' + distanceText(i) : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
       </a>`).join('')}</div>`;
   };
   draw();
+  const near = document.getElementById('near');
+  if (!near) return; // left the page while loading
+  const drawNear = () => { near.setAttribute('aria-pressed', String(!!myPos())); draw(); };
+  restore().then((ok) => { if (ok && near.isConnected) drawNear(); });
+  near.addEventListener('click', async () => {
+    if (myPos()) { turnOff(); drawNear(); return; }
+    near.disabled = true; near.textContent = t('Finding you…');
+    try { await turnOn(); } catch (err) { toast(locateError(err), true); }
+    near.disabled = false; near.textContent = t('Nearest first');
+    if (near.isConnected) drawNear();
+  });
   document.getElementById('q').addEventListener('input', (e) => { homeFilter.q = e.target.value; draw(); });
   document.getElementById('cats').addEventListener('click', (e) => {
     const c = e.target.dataset?.cat; if (!c) return;
@@ -546,6 +563,7 @@ async function renderItem(id) {
   const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
   const mine = it.owner_id === me.id;
   const ownerName = it.profiles?.display_name || t('ShareShelf user');
+  if (!mine) restore().then(() => { const el = document.getElementById('dist-km'); if (el && location.hash.includes(it.id) && distanceText(it)) el.textContent = ' · ' + distanceText(it); });
   setView(`
     <a class="link" href="#/">${t('← Back')}</a>
     ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(t(it.category))}</div>`}
@@ -560,7 +578,7 @@ async function renderItem(id) {
     <div class="facts">
       <div class="fact"><span>${t('deposit')}</span><b>${eur(it.deposit)}</b></div>
       <div class="fact"><span>${t('item value')}</span><b>${eur(it.item_value)}</b></div>
-      <div class="fact"><span>${esc(it.district)}</span></div>
+      <div class="fact"><span>${esc(it.district)}<span id="dist-km">${!mine && distanceText(it) ? ' · ' + distanceText(it) : ''}</span></span></div>
     </div>
     ${mine ? `<div class="card stack">
       <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: reasonText(removal) })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
@@ -653,6 +671,7 @@ async function renderNew(editId = null) {
           <label class="field">${t('Category')}<select id="cat" required>${CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(t(c))}</option>`).join('')}</select></label>
           <label class="field">${t('District')}<select id="dist" required>${DISTRICTS.map((d) => `<option value="${esc(d)}"${profile?.district === d ? ' selected' : ''}>${esc(t(d))}</option>`).join('')}</select></label>
         </div>
+        <div class="stack" style="gap:6px" id="area"></div>
         <label class="field">${t('Description')}<textarea id="desc" maxlength="1000" placeholder="${t("What's included, condition, anything the renter should know.")}"></textarea></label>
       </div>
       <div class="card stack">
@@ -666,6 +685,25 @@ async function renderNew(editId = null) {
       <button class="btn block" id="save">${t(it ? 'Save changes' : 'Publish listing')}</button>
     </form>`);
   bindPhotoPicker('ph', files);
+  let area = it?.area_lat != null ? { lat: it.area_lat, lng: it.area_lng } : null;
+  const drawArea = () => {
+    const box = document.getElementById('area'); if (!box) return;
+    box.innerHTML = `<b class="small">${t('How far is it?')}</b>
+      <p class="muted small">${t('Neighbours will see roughly how far your item is. Tap when you are where the item is. We keep only an approximate spot (about 500 m), never your address.')}</p>
+      <div class="row">${area ? `<span class="small">✓ ${t('Place added')}</span><button type="button" class="link" data-area="set">${t('Update')}</button><button type="button" class="link danger-link" data-area="clear">${t('Remove')}</button>`
+        : `<button type="button" class="btn secondary" data-area="set">${t('Add my location')}</button>`}</div>`;
+  };
+  drawArea();
+  document.getElementById('area').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-area]'); if (!btn) return;
+    if (btn.dataset.area === 'clear') { area = null; drawArea(); return; }
+    btn.disabled = true; btn.textContent = t('Finding you…');
+    try {
+      const p = await locate();
+      if (inTallinn(p)) area = coarse(p); else toast(t('This place is outside the Tallinn area.'), true);
+    } catch (err) { toast(locateError(err), true); }
+    drawArea();
+  });
   const wantedId = !it ? new URLSearchParams(location.hash.split('?')[1] || '').get('w') : null;
   if (wantedId) {
     const { data: w } = await sb.from('wanted').select('*').eq('id', wantedId).maybeSingle();
@@ -707,6 +745,7 @@ async function renderNew(editId = null) {
         title: document.getElementById('title').value.trim(),
         category: document.getElementById('cat').value,
         district: document.getElementById('dist').value,
+        area_lat: area?.lat ?? null, area_lng: area?.lng ?? null,
         description: document.getElementById('desc').value.trim() || null,
         price_per_day: Number(document.getElementById('price').value),
         deposit: Number(document.getElementById('dep').value),
