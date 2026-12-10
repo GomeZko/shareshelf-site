@@ -4,8 +4,8 @@
 // accounts listed in public.team_members (see supabase/009_busy_dates_wanted_pilot.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang } from './i18n.js?v=23';
-import { statsHtml } from './pilot.js?v=23';
+import { t, getLang, setLang } from './i18n.js?v=24';
+import { statsHtml, mountTeamItems } from './pilot.js?v=24';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'ss-team-auth', persistSession: true } });
 const view = document.getElementById('view');
@@ -48,7 +48,8 @@ function renderLogin(message = '') {
 async function renderDashboard() {
   view.innerHTML = `<div class="spread"><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" id="out">${t('Sign out')}</button></div>
     <p class="muted stamp-time" id="when"></p>
-    <div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div>`;
+    <div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div>
+    <section id="team-items" class="stack" style="margin-top:20px"></section>`;
   document.getElementById('out').onclick = async () => { await sb.auth.signOut(); renderLogin(); };
   const load = async () => {
     const { data, error } = await sb.rpc('pilot_stats');
@@ -63,6 +64,9 @@ async function renderDashboard() {
     document.getElementById('when').textContent = t('Updated {time}. Refreshes every minute.', { time: new Date().toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' }) });
   };
   await load();
+  const itemsBox = document.getElementById('team-items');
+  if (!itemsBox) return; // signed out meanwhile
+  mountTeamItems(sb, itemsBox, toast);
   clearInterval(timer);
   timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
 }

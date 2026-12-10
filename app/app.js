@@ -2,12 +2,12 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=23';
-import { agreementHtml } from './agreement.js?v=23';
-import { statsHtml } from './pilot.js?v=23';
+import { t, getLang, setLang, locale } from './i18n.js?v=24';
+import { agreementHtml } from './agreement.js?v=24';
+import { statsHtml, mountTeamItems } from './pilot.js?v=24';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-09.12';
+const APP_VERSION = '2026-12-10.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -209,6 +209,14 @@ async function removeItem(item, btn, after) {
   }
   btn.disabled = false;
   fail(error);
+}
+// Listings hide themselves after 30 days without changes (supabase/012_auto_hide.sql).
+const daysLeft = (i) => Math.max(0, Math.ceil((new Date(i.renewed_at).getTime() + 30 * 86400000 - Date.now()) / 86400000));
+async function renewItem(item, after) {
+  const { error } = await sb.from('items').update({ renewed_at: new Date().toISOString() }).eq('id', item.id); // the database sets the real time
+  if (error) { fail(error); return; }
+  toast(t('Extended for 30 days.'));
+  after();
 }
 async function toggleItem(item, after) {
   const { error } = await sb.from('items').update({ is_active: !item.is_active }).eq('id', item.id);
@@ -461,12 +469,13 @@ async function renderWantedNew() {
 
 // ---------- pilot dashboard (team only) ----------
 async function renderPilot() {
-  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div>`);
+  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
   const { data: s, error } = await sb.rpc('pilot_stats');
   const box = document.getElementById('pilot'); if (!box) return;
   if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
   box.removeAttribute('aria-busy');
   box.innerHTML = statsHtml(s);
+  mountTeamItems(sb, document.getElementById('team-items'), toast);
 }
 
 // ---------- explore ----------
@@ -528,6 +537,9 @@ async function renderItem(id) {
     sb.from('reviews').select('rating').eq('reviewee_id', it.owner_id),
     sb.rpc('item_busy_dates', { p_item: it.id }),
   ]);
+  // Removed by the team? Then show the owner why.
+  const removal = it.archived && it.owner_id === me.id
+    ? (await sb.from('item_removals').select('reason').eq('item_id', it.id).order('created_at', { ascending: false }).limit(1).maybeSingle()).data : null;
   const busyDates = busyRes.data || [];
   const range = (r) => r.start_date === r.end_date ? fmtDate(r.start_date) : `${fmtDate(r.start_date)} – ${fmtDate(r.end_date)}`;
   const ratings = rev.data || [];
@@ -551,7 +563,7 @@ async function renderItem(id) {
       <div class="fact"><span>${esc(it.district)}</span></div>
     </div>
     ${mine ? `<div class="card stack">
-      <p>${t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
+      <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: removal.reason })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
       ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
     </div>` : !it.profiles?.verified_at ? `
     <div class="card stack"><p>${t('This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.')}</p></div>` : `
@@ -1177,7 +1189,7 @@ async function onPayoutsAction(e) {
 
 async function renderMe() {
   const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }, { count: invited }] = await Promise.all([
-    sb.from('items').select('id,title,price_per_day,is_active,photo_paths').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
+    sb.from('items').select('id,title,price_per_day,is_active,photo_paths,renewed_at,auto_hidden_at').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
     sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
     sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
@@ -1205,6 +1217,7 @@ async function renderMe() {
       <h2>${t('Your items')}</h2>
       ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
         <div class="spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="meta">${t('{price} / day', { price: eur(i.price_per_day) })}${i.is_active ? '' : ' · ' + t('hidden')}</span></div>
+        ${i.auto_hidden_at && !i.is_active ? `<p class="meta">${t('Hidden automatically after 30 days without changes.')}</p>` : i.is_active && daysLeft(i) <= 7 ? `<p class="note">${t('Hides from the catalogue in {n} d. Still renting it out?', { n: daysLeft(i) })}</p><button class="btn secondary" data-renew="${i.id}">${t('Still available')}</button>` : ''}
         <div class="row small"><a class="link" href="#/edit/${i.id}">${t('Edit')}</a><button class="link" data-toggle="${i.id}">${t(i.is_active ? 'Hide' : 'Show again')}</button><button class="link danger-link" data-del="${i.id}">${t('Delete')}</button></div>
       </div>`).join('') : `<p class="muted">${t('You have not listed anything yet.')} <a href="#/new">${t('List an item')}</a></p>`}
     </section>
@@ -1220,6 +1233,7 @@ async function renderMe() {
   });
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
   view.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleItem(byId[b.dataset.toggle], renderMe)));
+  view.querySelectorAll('[data-renew]').forEach((b) => b.addEventListener('click', () => renewItem(byId[b.dataset.renew], renderMe)));
   view.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => removeItem(byId[b.dataset.del], b, renderMe)));
   document.getElementById('payouts')?.addEventListener('click', onPayoutsAction);
   document.getElementById('inv-go').onclick = () => shareLink(inviteUrl(), t('Rent everyday things from neighbours in Tallinn. Join me on ShareShelf.'));

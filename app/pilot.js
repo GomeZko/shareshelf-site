@@ -1,5 +1,5 @@
 // Pilot dashboard markup, shared by the app (#/pilot) and the team page (admin.html).
-import { t, locale } from './i18n.js?v=23';
+import { t, locale } from './i18n.js?v=24';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
@@ -39,4 +39,51 @@ export function statsHtml(s) {
     <section class="card stack"><h2>${t('What people are looking for')}</h2>
       ${s.wanted_top.length ? s.wanted_top.map((w) => `<div class="spread"><span>${esc(w.title)}</span><span class="meta">${w.district ? esc(t(w.district)) : ''}</span></div>`).join('') : `<p class="muted">${t('No open requests.')}</p>`}
     </section>`;
+}
+
+// Team-only list of all listings with a Remove button (see supabase/011_team_remove_items.sql).
+export async function mountTeamItems(sb, box, toast) {
+  const { data, error } = await sb.rpc('team_items');
+  if (!box.isConnected) return;
+  if (error) { box.innerHTML = `<p class="muted">${t('Could not load the listings.')}</p>`; return; }
+  let items = data;
+  box.innerHTML = `<h2>${t('All listings')} <span class="meta" id="ti-n"></span></h2>
+    <label class="field">${t('Search by item or owner')}<input id="ti-q" type="search"></label>
+    <div class="stack" id="ti-list"></div>`;
+  const q = box.querySelector('#ti-q'), list = box.querySelector('#ti-list');
+  const draw = () => {
+    const s = q.value.trim().toLowerCase();
+    const found = items.filter((i) => !s || `${i.title} ${i.owner}`.toLowerCase().includes(s));
+    box.querySelector('#ti-n').textContent = `(${found.length})`;
+    list.innerHTML = found.map((i) => `<div class="card stack" style="gap:8px" data-item="${i.id}">
+      <div class="spread"><b style="min-width:0;overflow-wrap:anywhere">${esc(i.title)}</b><span class="meta">${eur(i.price_per_day)}${i.is_active ? '' : ' · ' + t('hidden')}</span></div>
+      <span class="meta" style="overflow-wrap:anywhere">${esc(i.owner)} · ${esc(t(i.district))} · ${new Date(i.created_at).toLocaleDateString(locale())}</span>
+      ${i.open_bookings ? `<span class="meta">${t('Has an open booking, so it cannot be removed yet.')}</span>` : `<div class="row small"><button class="link danger-link" data-ask>${t('Remove')}</button></div>`}
+    </div>`).join('') || `<p class="muted">${t('Nothing found.')}</p>`;
+  };
+  q.addEventListener('input', draw);
+  list.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-item]');
+    if (!card) return;
+    if (e.target.closest('[data-cancel]')) { draw(); return; }
+    if (!e.target.closest('[data-ask]')) return;
+    card.querySelector('.row').outerHTML = `<form class="stack"><label class="field">${t('Reason (the owner can see it)')}<input name="reason" minlength="3" maxlength="300" required></label>
+      <p class="muted small">${t('The item leaves the catalogue for good. Past rentals are kept.')}</p>
+      <div class="row"><button class="btn danger">${t('Remove listing')}</button><button type="button" class="btn secondary" data-cancel>${t('Cancel')}</button></div></form>`;
+    card.querySelector('input').focus();
+  });
+  list.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = e.target.closest('[data-item]').dataset.item;
+    const btn = e.target.querySelector('.btn.danger'); btn.disabled = true;
+    const { error: err } = await sb.rpc('team_remove_item', { p_item: id, p_reason: e.target.elements.reason.value.trim() });
+    if (err) {
+      btn.disabled = false;
+      toast(t(/ITEM_HAS_ACTIVE_BOOKINGS/.test(err.message) ? 'Has an open booking, so it cannot be removed yet.' : /REASON_REQUIRED/.test(err.message) ? 'Write a reason (at least 3 characters).' : 'Something went wrong. Please try again.'), true);
+      return;
+    }
+    items = items.filter((i) => i.id !== id);
+    draw(); toast(t('Listing removed.'));
+  });
+  draw();
 }

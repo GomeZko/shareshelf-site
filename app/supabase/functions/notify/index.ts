@@ -46,6 +46,8 @@ const T: Record<Lang, Record<string, string>> = {
     footer: 'You get this email because you use ShareShelf. Turn emails off in the app under Profile.',
     want_subject: 'Someone listed what you were looking for: {title}', want_heading: 'Your request has an answer', want_line: '{who} listed {title} for you.',
     want_next: 'Open the item and send a booking request.', want_cta: 'See the item',
+    exp_subject: 'Is your item still available?', exp_heading: 'Is it still available?', exp_line: 'These listings will soon be hidden from the catalogue, because nothing has changed in them for a while:',
+    exp_next: 'Still renting them out? Open your profile and tap “Still available”. It takes one tap.', exp_item: '{title}: hidden after {date}', exp_cta: 'Open my items',
   },
   et: {
     there: 'sõber', someone: 'Keegi', user: 'ShareShelfi kasutaja', photo: 'Saatis foto',
@@ -61,6 +63,8 @@ const T: Record<Lang, Record<string, string>> = {
     footer: 'Saad selle kirja, sest kasutad ShareShelfi. E-kirjad saad välja lülitada rakenduses jaotises Profiil.',
     want_subject: 'Keegi lisas selle, mida otsisid: {title}', want_heading: 'Sinu soovile on vastus', want_line: '{who} lisas sinu jaoks eseme {title}.',
     want_next: 'Ava ese ja saada broneeringusoov.', want_cta: 'Vaata eset',
+    exp_subject: 'Kas sinu ese on veel saadaval?', exp_heading: 'Kas see on veel saadaval?', exp_line: 'Need kuulutused peidetakse varsti kataloogist, sest neis pole mõnda aega midagi muutunud:',
+    exp_next: 'Rendid neid veel välja? Ava profiil ja vajuta „Endiselt saadaval“.', exp_item: '{title}: peidetakse pärast {date}', exp_cta: 'Ava minu asjad',
   },
   ru: {
     there: 'друг', someone: 'Кто-то', user: 'Пользователь ShareShelf', photo: 'Отправил(а) фото',
@@ -76,6 +80,8 @@ const T: Record<Lang, Record<string, string>> = {
     footer: 'Вы получили это письмо, потому что пользуетесь ShareShelf. Письма можно отключить в приложении в разделе «Профиль».',
     want_subject: 'Кто-то разместил то, что вы искали: {title}', want_heading: 'На ваш запрос ответили', want_line: '{who} разместил(а) для вас {title}.',
     want_next: 'Откройте вещь и отправьте запрос на аренду.', want_cta: 'Посмотреть вещь',
+    exp_subject: 'Ваша вещь ещё доступна?', exp_heading: 'Вещь ещё доступна?', exp_line: 'Эти объявления скоро скроются из каталога, потому что в них давно ничего не менялось:',
+    exp_next: 'Всё ещё сдаёте? Откройте профиль и нажмите «Ещё доступно».', exp_item: '{title}: скроется после {date}', exp_cta: 'Открыть мои вещи',
   },
 };
 // Fills {name} placeholders. Values go in as given: escape HTML before passing when needed.
@@ -127,15 +133,52 @@ async function claim(event_key: string, booking_id: string, user_id: string, kin
   return !error; // unique violation = already sent
 }
 
+// Daily reminder, called by the database schedule (supabase/012_auto_hide.sql): one email per owner
+// about listings that hide within 7 days. It takes no input and each listing is claimed once per
+// 30-day period, so it is harmless if anyone else calls it.
+async function remindExpiring() {
+  const DAY = 86400000;
+  const { data: items, error } = await admin.from('items').select('id,title,owner_id,renewed_at')
+    .eq('is_active', true).eq('archived', false).lt('renewed_at', new Date(Date.now() - 23 * DAY).toISOString()).limit(500);
+  if (error) throw error;
+  const byOwner = new Map<string, typeof items>();
+  for (const i of items) byOwner.set(i.owner_id, [...(byOwner.get(i.owner_id) ?? []), i]);
+  let sent = 0;
+  for (const [owner, list] of byOwner) {
+    const to = await recipient(owner);
+    if (!to.wants || !to.email) continue;
+    const fresh: typeof items = [], keys: string[] = [];
+    for (const i of list) {
+      const event_key = `expiring:${i.id}:${i.renewed_at}`;
+      const { error: dup } = await admin.from('notification_log').insert({ event_key, user_id: owner, kind: 'expiring' });
+      if (!dup) { fresh.push(i); keys.push(event_key); }
+    }
+    if (!fresh.length) continue;
+    const L = to.lang;
+    const until = (iso: string) => day(L, new Date(new Date(iso).getTime() + 30 * DAY).toISOString().slice(0, 10));
+    try {
+      await send(to.email, tr(L, 'exp_subject'), layout(L, tr(L, 'exp_heading'), [tr(L, 'exp_line'),
+        ...fresh.map((i) => '• ' + tr(L, 'exp_item', { title: `<b>${esc(i.title)}</b>`, date: until(i.renewed_at) })), tr(L, 'exp_next')], tr(L, 'exp_cta'), `${APP_URL}#/me`));
+      sent++;
+    } catch (err) { // try again tomorrow
+      console.error(err);
+      await admin.from('notification_log').delete().in('event_key', keys);
+    }
+  }
+  return { sent };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   try {
+    const body = await req.json();
+    if (body?.type === 'expiring') { await remindExpiring(); return json({ ok: true }); }
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: auth } = await admin.auth.getUser(token);
     const caller = auth?.user;
     if (!caller) return json({ error: 'Not signed in' }, 401);
-    const { type, id } = await req.json();
+    const { type, id } = body ?? {};
     if (!['booking', 'message', 'wanted'].includes(type) || typeof id !== 'string') return json({ error: 'Bad request' }, 400);
 
     if (type === 'wanted') {
