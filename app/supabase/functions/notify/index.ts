@@ -48,6 +48,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Open the item and send a booking request.', want_cta: 'See the item',
     exp_subject: 'Is your item still available?', exp_heading: 'Is it still available?', exp_line: 'These listings will soon be hidden from the catalogue, because nothing has changed in them for a while:',
     exp_next: 'Still renting them out? Open your profile and tap “Still available”. It takes one tap.', exp_item: '{title}: hidden after {date}', exp_cta: 'Open my items',
+    req_verify: 'To confirm it, verify your identity with Stripe first. It takes about 5 minutes; the request waits 3 days.', req_verify_cta: 'Verify and confirm',
+    vr_subject: 'Your request closes tomorrow: {title}', vr_heading: 'Someone is still waiting for you', vr_line: '{who} wants to rent {title}. Verify your identity with Stripe to confirm it; the request closes tomorrow.', vr_cta: 'Verify and confirm',
+    ex_subject: 'Request closed: {title}', ex_heading: 'Your request was closed', ex_line: 'The owner of {title} did not verify their identity in time, so the request closed. Nothing was charged.', ex_cta: 'Find another item',
     rem_subject: 'Your listing was removed: {title}', rem_heading: 'Your listing was removed', rem_line: 'The ShareShelf team removed {title} from the catalogue.',
     rem_why: 'Reason: {why}', rem_note: 'Comment from the team: “{msg}”', rem_ask: 'Think this is a mistake? Just reply to this email.', rem_cta: 'See the rules',
     why_prohibited: 'prohibited item', why_fake: 'fake or misleading listing', why_photos: 'bad photos or description', why_duplicate: 'duplicate listing', why_unsafe: 'broken or unsafe item', why_wrong_price: 'wrong price or value', why_owner_request: 'you asked us to remove it', why_other: 'other reason',
@@ -68,6 +71,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Ava ese ja saada broneeringusoov.', want_cta: 'Vaata eset',
     exp_subject: 'Kas sinu ese on veel saadaval?', exp_heading: 'Kas see on veel saadaval?', exp_line: 'Need kuulutused peidetakse varsti kataloogist, sest neis pole mõnda aega midagi muutunud:',
     exp_next: 'Rendid neid veel välja? Ava profiil ja vajuta „Endiselt saadaval“.', exp_item: '{title}: peidetakse pärast {date}', exp_cta: 'Ava minu asjad',
+    req_verify: 'Kinnitamiseks tuvasta esmalt oma isik Stripe’is. See võtab umbes 5 minutit; soov ootab 3 päeva.', req_verify_cta: 'Tuvasta ja kinnita',
+    vr_subject: 'Sinu soov sulgub homme: {title}', vr_heading: 'Keegi ootab sind veel', vr_line: '{who} soovib rentida eset {title}. Tuvasta oma isik Stripe’is, et seda kinnitada; soov sulgub homme.', vr_cta: 'Tuvasta ja kinnita',
+    ex_subject: 'Soov suletud: {title}', ex_heading: 'Sinu soov suleti', ex_line: 'Eseme {title} omanik ei tuvastanud oma isikut õigel ajal, seega soov suleti. Midagi ei võetud.', ex_cta: 'Leia teine ese',
     rem_subject: 'Sinu kuulutus eemaldati: {title}', rem_heading: 'Sinu kuulutus eemaldati', rem_line: 'ShareShelfi meeskond eemaldas kuulutuse {title} kataloogist.',
     rem_why: 'Põhjus: {why}', rem_note: 'Meeskonna kommentaar: „{msg}“', rem_ask: 'Kas see on eksitus? Vasta lihtsalt sellele kirjale.', rem_cta: 'Vaata reegleid',
     why_prohibited: 'keelatud ese', why_fake: 'võlts või eksitav kuulutus', why_photos: 'halvad fotod või kirjeldus', why_duplicate: 'korduv kuulutus', why_unsafe: 'katkine või ohtlik ese', why_wrong_price: 'vale hind või väärtus', why_owner_request: 'palusid selle eemaldada', why_other: 'muu põhjus',
@@ -88,6 +94,9 @@ const T: Record<Lang, Record<string, string>> = {
     want_next: 'Откройте вещь и отправьте запрос на аренду.', want_cta: 'Посмотреть вещь',
     exp_subject: 'Ваша вещь ещё доступна?', exp_heading: 'Вещь ещё доступна?', exp_line: 'Эти объявления скоро скроются из каталога, потому что в них давно ничего не менялось:',
     exp_next: 'Всё ещё сдаёте? Откройте профиль и нажмите «Ещё доступно».', exp_item: '{title}: скроется после {date}', exp_cta: 'Открыть мои вещи',
+    req_verify: 'Чтобы подтвердить, сначала пройдите проверку личности в Stripe. Это около 5 минут; запрос ждёт 3 дня.', req_verify_cta: 'Пройти проверку',
+    vr_subject: 'Запрос закроется завтра: {title}', vr_heading: 'Вас всё ещё ждут', vr_line: '{who} хочет арендовать {title}. Пройдите проверку личности в Stripe, чтобы подтвердить; завтра запрос закроется.', vr_cta: 'Пройти проверку',
+    ex_subject: 'Запрос закрыт: {title}', ex_heading: 'Ваш запрос закрыт', ex_line: 'Владелец вещи {title} не прошёл проверку вовремя, поэтому запрос закрыт. Деньги не списывались.', ex_cta: 'Найти другую вещь',
     rem_subject: 'Ваше объявление удалено: {title}', rem_heading: 'Ваше объявление удалено', rem_line: 'Команда ShareShelf удалила {title} из каталога.',
     rem_why: 'Причина: {why}', rem_note: 'Комментарий команды: «{msg}»', rem_ask: 'Считаете, что это ошибка? Просто ответьте на это письмо.', rem_cta: 'Посмотреть правила',
     why_prohibited: 'запрещённая вещь', why_fake: 'фейковое или вводящее в заблуждение объявление', why_photos: 'плохие фото или описание', why_duplicate: 'повторное объявление', why_unsafe: 'сломанная или небезопасная вещь', why_wrong_price: 'неверная цена или стоимость', why_owner_request: 'вы попросили удалить', why_other: 'другая причина',
@@ -101,11 +110,11 @@ const day = (lang: Lang, iso: string) => new Intl.DateTimeFormat(LOCALE[lang], {
 
 async function recipient(userId: string) {
   const [{ data: prof }, { data: u }] = await Promise.all([
-    admin.from('profiles').select('display_name,email_notifications,lang').eq('id', userId).single(),
+    admin.from('profiles').select('display_name,email_notifications,lang,verified_at').eq('id', userId).single(),
     admin.auth.admin.getUserById(userId),
   ]);
   const lang: Lang = ['en', 'et', 'ru'].includes(prof?.lang) ? prof.lang : 'en';
-  return { name: prof?.display_name ?? '', wants: prof?.email_notifications !== false, email: u?.user?.email ?? null, lang };
+  return { verified: !!prof?.verified_at, name: prof?.display_name ?? '', wants: prof?.email_notifications !== false, email: u?.user?.email ?? null, lang };
 }
 
 function layout(lang: Lang, heading: string, lines: string[], cta: string, link: string) {
@@ -177,12 +186,47 @@ async function remindExpiring() {
   return { sent };
 }
 
+// Hourly, called by the database schedule (supabase/015_verify_on_request.sql). Takes no input and claims
+// every email once, so it is harmless if anyone else calls it.
+//  * owners who have not verified, a day before their request closes: a reminder
+//  * renters whose request closed because the owner did not verify: a note
+async function requestEmails() {
+  const HOUR = 3600000, now = Date.now();
+  let sent = 0;
+  const once = async (key: string, userId: string, kind: string, fn: () => Promise<unknown>) => {
+    const { error: dup } = await admin.from('notification_log').insert({ event_key: key, user_id: userId, kind });
+    if (dup) return;
+    try { await fn(); sent++; } catch (err) { console.error(err); await admin.from('notification_log').delete().eq('event_key', key); }
+  };
+  const { data: waiting } = await admin.from('bookings').select('id,owner_id,renter_id,items(title)')
+    .eq('status', 'requested').lt('created_at', new Date(now - 48 * HOUR).toISOString()).gt('created_at', new Date(now - 72 * HOUR).toISOString());
+  for (const b of waiting ?? []) {
+    const to = await recipient(b.owner_id);
+    if (to.verified || !to.email) continue;
+    const { data: r } = await admin.from('profiles').select('display_name').eq('id', b.renter_id).single();
+    const L = to.lang, title = String((b.items as { title?: string } | null)?.title ?? '');
+    await once(`verify-reminder:${b.id}`, b.owner_id, 'verify_reminder', () => send(to.email!, tr(L, 'vr_subject', { title }),
+      layout(L, tr(L, 'vr_heading'), [tr(L, 'vr_line', { who: `<b>${esc(r?.display_name ?? tr(L, 'someone'))}</b>`, title: `<b>${esc(title)}</b>` })], tr(L, 'vr_cta'), `${APP_URL}#/rentals`)));
+  }
+  const { data: closed } = await admin.from('bookings').select('id,renter_id,items(title)')
+    .eq('status', 'declined').eq('closed_reason', 'owner_not_verified').gt('created_at', new Date(now - 10 * 24 * HOUR).toISOString());
+  for (const b of closed ?? []) {
+    const to = await recipient(b.renter_id);
+    if (!to.wants || !to.email) continue;
+    const L = to.lang, title = String((b.items as { title?: string } | null)?.title ?? '');
+    await once(`expired:${b.id}`, b.renter_id, 'request_expired', () => send(to.email!, tr(L, 'ex_subject', { title }),
+      layout(L, tr(L, 'ex_heading'), [tr(L, 'ex_line', { title: `<b>${esc(title)}</b>` })], tr(L, 'ex_cta'), APP_URL)));
+  }
+  return { sent };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   try {
     const body = await req.json();
     if (body?.type === 'expiring') { await remindExpiring(); return json({ ok: true }); }
+    if (body?.type === 'requests') return json(await requestEmails());
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: auth } = await admin.auth.getUser(token);
     const caller = auth?.user;
@@ -283,7 +327,8 @@ Deno.serve(async (req) => {
         tr(L, 'req_line', v),
         tr(L, 'req_dates', { dates: v.dates, total: money(L, b.total), deposit: money(L, b.deposit) }),
         b.renter_message ? tr(L, 'req_msg', { msg: esc(b.renter_message) }) : '',
-      ].filter(Boolean), tr(L, 'req_cta'), `${APP_URL}#/rentals`);
+        to.verified ? '' : `<b>${esc(tr(L, 'req_verify'))}</b>`,
+      ].filter(Boolean), tr(L, to.verified ? 'req_cta' : 'req_verify_cta'), `${APP_URL}#/rentals`);
     } else if (kind === 'confirmed') {
       subject = tr(L, 'conf_subject', { title: plainTitle });
       mail = layout(L, tr(L, 'conf_heading'), [tr(L, 'conf_line', v), b.owner_note ? tr(L, 'owner_note', { msg: esc(b.owner_note) }) : tr(L, 'conf_next')], tr(L, 'open_chat'), `${APP_URL}#/chat/${b.id}`);

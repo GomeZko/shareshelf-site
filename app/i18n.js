@@ -332,6 +332,21 @@ const ET = {
   "You seem to be far from Tallinn, so the distances are large.": "Tundub, et oled Tallinnast kaugel, seepärast on kaugused suured.",
   "Add a place": "Lisa koht",
   "so neighbours see how far it is": "et naabrid näeksid, kui kaugel see on",
+  "Without verification you can list up to 3 items. Verify with Stripe in your profile to list more.": "Tuvastamata saad lisada kuni 3 asja. Rohkemaks tuvasta end profiilis Stripe’iga.",
+  "Verify your identity with Stripe to confirm this request.": "Selle soovi kinnitamiseks tuvasta oma isik Stripe’is.",
+  "List an item in a minute. When someone wants it, verify once with Stripe, and the rent goes straight to your bank account.": "Lisa asi minutiga. Kui keegi seda soovib, tuvasta end korra Stripe’is ja rent laekub otse sinu pangakontole.",
+  "No verification needed to list. When someone sends a request, you verify once with Stripe (about 5 minutes) and then confirm it.": "Lisamiseks pole tuvastamist vaja. Kui keegi saadab soovi, tuvastad end korra Stripe’is (umbes 5 minutit) ja kinnitad selle.",
+  "This owner is new and has not verified with Stripe yet. Send a request: they verify to confirm it, and you see each step in Rentals. Nothing is charged before that.": "See omanik on uus ega ole veel Stripe’is tuvastatud. Saada soov: omanik tuvastab end kinnitamiseks ja sa näed iga sammu jaotises Rendid. Enne seda midagi ei võeta.",
+  "To confirm this request, verify your identity with Stripe once. It takes about 5 minutes. The request waits until {date}": "Selle soovi kinnitamiseks tuvasta oma isik korra Stripe’is. See võtab umbes 5 minutit. Soov ootab kuni {date}",
+  "Verify and confirm": "Tuvasta ja kinnita",
+  "The owner is verifying their identity with Stripe. Then they can confirm your request. If they do not finish by {date}, the request closes and nothing is charged.": "Omanik tuvastab oma isikut Stripe’is. Seejärel saab ta sinu soovi kinnitada. Kui ta ei lõpeta kuupäevaks {date}, soov suletakse ja midagi ei võeta.",
+  "Closed: you did not verify in time.": "Suletud: sa ei tuvastanud end õigel ajal.",
+  "Closed: the owner did not verify in time. Nothing was charged.": "Suletud: omanik ei tuvastanud end õigel ajal. Midagi ei võetud.",
+  "Owner is verifying": "Omanik tuvastab end",
+  "Verify to confirm": "Tuvasta, et kinnitada",
+  "Verify with Stripe to confirm": "Kinnitamiseks tuvasta end Stripe’is",
+  "{name} is verifying to confirm": "{name} tuvastab end kinnitamiseks",
+  "You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Asju saad lisada ka ilma selleta. Rendi kinnitamiseks ja raha saamiseks tuvasta oma isik korra Stripe’is; see võtab tavaliselt mõne minuti. Seejärel laekub rent otse sinu pangakontole.",
 };
 
 const RU = {
@@ -648,6 +663,21 @@ const RU = {
   "You seem to be far from Tallinn, so the distances are large.": "Похоже, вы далеко от Таллинна, поэтому расстояния большие.",
   "Add a place": "Указать место",
   "so neighbours see how far it is": "чтобы соседи видели расстояние",
+  "Without verification you can list up to 3 items. Verify with Stripe in your profile to list more.": "Без проверки можно разместить до 3 вещей. Чтобы больше, пройдите проверку Stripe в профиле.",
+  "Verify your identity with Stripe to confirm this request.": "Чтобы подтвердить запрос, пройдите проверку личности в Stripe.",
+  "List an item in a minute. When someone wants it, verify once with Stripe, and the rent goes straight to your bank account.": "Разместите вещь за минуту. Когда она кому-то понадобится, один раз пройдите проверку в Stripe — и деньги придут прямо на ваш счёт.",
+  "No verification needed to list. When someone sends a request, you verify once with Stripe (about 5 minutes) and then confirm it.": "Чтобы разместить вещь, проверка не нужна. Когда придёт запрос, вы один раз пройдёте проверку в Stripe (около 5 минут) и подтвердите его.",
+  "This owner is new and has not verified with Stripe yet. Send a request: they verify to confirm it, and you see each step in Rentals. Nothing is charged before that.": "Этот владелец новый и ещё не прошёл проверку Stripe. Отправьте запрос: владелец пройдёт проверку, чтобы подтвердить его, а каждый шаг будет виден в «Аренде». До этого ничего не списывается.",
+  "To confirm this request, verify your identity with Stripe once. It takes about 5 minutes. The request waits until {date}": "Чтобы подтвердить запрос, один раз пройдите проверку личности в Stripe. Это около 5 минут. Запрос ждёт до {date}",
+  "Verify and confirm": "Пройти проверку",
+  "The owner is verifying their identity with Stripe. Then they can confirm your request. If they do not finish by {date}, the request closes and nothing is charged.": "Владелец проходит проверку личности в Stripe, после этого он сможет подтвердить запрос. Если не успеет до {date}, запрос закроется, деньги не спишутся.",
+  "Closed: you did not verify in time.": "Закрыт: вы не прошли проверку вовремя.",
+  "Closed: the owner did not verify in time. Nothing was charged.": "Закрыт: владелец не прошёл проверку вовремя. Деньги не списывались.",
+  "Owner is verifying": "Владелец проходит проверку",
+  "Verify to confirm": "Пройдите проверку",
+  "Verify with Stripe to confirm": "Пройдите проверку Stripe, чтобы подтвердить",
+  "{name} is verifying to confirm": "{name} проходит проверку, чтобы подтвердить",
+  "You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Размещать вещи можно и без неё. Чтобы подтвердить аренду и получать деньги, один раз пройдите проверку личности в Stripe — обычно это несколько минут. Затем деньги будут приходить прямо на ваш счёт.",
 };
 
 const DICT = { et: ET, ru: RU };

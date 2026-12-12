@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=28';
-import { agreementHtml } from './agreement.js?v=28';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=28';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=28';
+import { t, getLang, setLang, locale } from './i18n.js?v=29';
+import { agreementHtml } from './agreement.js?v=29';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=29';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=29';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-12.1';
+const APP_VERSION = '2026-12-12.2';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -59,7 +59,8 @@ function fail(err, fallback = 'Something went wrong. Please try again.') {
   let msg = err?.message || fallback;
   if (/DATES_TAKEN/.test(msg)) msg = 'These dates are already booked. Pick other dates.';
   else if (/TEAM_ONLY/.test(msg)) msg = 'This page is for the ShareShelf team.';
-  else if (/OWNER_NOT_VERIFIED_BOOKING/.test(msg)) msg = 'The owner has not verified their identity yet, so this item cannot be booked.';
+  else if (/OWNER_UNVERIFIED_LIMIT/.test(msg)) msg = 'Without verification you can list up to 3 items. Verify with Stripe in your profile to list more.';
+  else if (/OWNER_NOT_VERIFIED_CONFIRM/.test(msg)) msg = 'Verify your identity with Stripe to confirm this request.';
   else if (/OWNER_NOT_VERIFIED/.test(msg)) msg = 'Verify your identity with Stripe first: Profile → Verification and payouts.';
   toast(t(msg), true);
 }
@@ -342,7 +343,7 @@ const WELCOME = [
   { h: 'Book, then pay on pickup day', p: 'The owner confirms your dates. On pickup day you pay the rent by card. The deposit is only held on your card, not charged.' },
   { h: 'Check the item together', p: 'Meet the owner, tick the checklist and take a few photos. It records the condition for both of you.' },
   { h: 'Return it, get the hold back', p: 'The owner checks the item and closes the rental. The deposit hold is released and you rate each other.' },
-  { h: 'Rent out what you rarely use', p: 'Verify your identity with Stripe once, list an item, and the rent goes straight to your bank account.' },
+  { h: 'Rent out what you rarely use', p: 'List an item in a minute. When someone wants it, verify once with Stripe, and the rent goes straight to your bank account.' },
 ];
 const TENT_SVG = `<svg viewBox="0 0 120 80" aria-hidden="true"><path d="M10 70 60 10l50 60z" fill="var(--brand)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M60 10 46 70h28z" fill="var(--sun)" stroke="var(--line)" stroke-width="3" stroke-linejoin="round"/><path d="M4 70h112" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/></svg>`;
 // One short picture per step. The CSS animates it once; without animations the final picture shows right away.
@@ -423,7 +424,7 @@ async function renderWelcome() {
 // ---------- "what's next" banner on the explore page ----------
 async function showNextUp() {
   const { data, error } = await sb.from('bookings')
-    .select('id,status,payment_status,start_date,end_date,renter_id,owner_id,items(title),renter:profiles!bookings_renter_id_fkey(display_name),owner:profiles!bookings_owner_id_fkey(display_name)')
+    .select('id,status,payment_status,start_date,end_date,renter_id,owner_id,items(title),renter:profiles!bookings_renter_id_fkey(display_name),owner:profiles!bookings_owner_id_fkey(display_name,verified_at)')
     .or(`renter_id.eq.${me.id},owner_id.eq.${me.id}`).in('status', ['requested', 'confirmed', 'picked_up']);
   const box = document.getElementById('nextup');
   if (error || !box || !data?.length) return;
@@ -432,7 +433,8 @@ async function showNextUp() {
     const owner = b.owner_id === me.id;
     const v = { item: esc(b.items?.title || t('Item')), name: esc((owner ? b.renter : b.owner)?.display_name || t('ShareShelf user')), date: fmtDate(b.end_date), start: fmtDate(b.start_date) };
     const paid = ['authorized', 'captured'].includes(b.payment_status);
-    if (b.status === 'requested') return owner ? [0, 'act', t('{name} wants to rent {item}', v), t('Confirm or decline'), b, 'lending'] : [5, 'info', t('Waiting for {name} to reply', v), v.item, b, 'renting'];
+    if (b.status === 'requested') return owner ? [0, 'act', t('{name} wants to rent {item}', v), t(profile?.verified_at ? 'Confirm or decline' : 'Verify with Stripe to confirm'), b, 'lending']
+      : [5, 'info', t(b.owner?.verified_at ? 'Waiting for {name} to reply' : '{name} is verifying to confirm', v), v.item, b, 'renting'];
     if (b.status === 'confirmed') {
       if (b.start_date > now) return [6, 'info', t('Pickup on {start}: {item}', v), t('Agree on the handover in the chat'), b, owner ? 'lending' : 'renting'];
       if (!paid) return owner ? [4, 'info', t('{name} pays for {item} today', v), t('The pickup check opens after the payment'), b, 'lending'] : [1, 'act', t('Pay for {item} today', v), t('Then do the pickup check with {name}', v), b, 'renting'];
@@ -624,10 +626,10 @@ async function renderItem(id) {
       <p>${removal ? esc(t('The ShareShelf team removed this item. Reason: {reason}', { reason: reasonText(removal) })) : t(it.archived ? 'You removed this item from the catalogue. It stays here for your past rentals.' : it.is_active ? 'This is your item. It is visible in the catalogue.' : 'This is your item. It is hidden from the catalogue right now.')}</p>
       ${it.is_active && !it.archived ? `<p class="muted small">${t('A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.', { n: daysLeft(it) })}</p>` : ''}
       ${it.archived ? '' : `<div class="row"><a class="btn" href="#/edit/${it.id}">${t('Edit listing')}</a><button class="btn secondary" id="own-toggle">${t(it.is_active ? 'Hide' : 'Show again')}</button><button class="btn danger" id="own-delete">${t('Delete')}</button></div>`}
-    </div>` : !it.profiles?.verified_at ? `
-    <div class="card stack"><p>${t('This owner has not verified their identity with Stripe yet, so the item cannot be booked for now.')}</p></div>` : `
+    </div>` : `
     <form id="book" class="card stack">
       <h2>${t('Book it')}</h2>
+      ${it.profiles?.verified_at ? '' : `<p class="note">${t('This owner is new and has not verified with Stripe yet. Send a request: they verify to confirm it, and you see each step in Rentals. Nothing is charged before that.')}</p>`}
       <div class="grid2">
         <label class="field">${t('From')}<input id="from" type="date" min="${today()}" value="${today()}" required></label>
         <label class="field">${t('To')}<input id="to" type="date" min="${today()}" value="${today()}" required></label>
@@ -640,7 +642,6 @@ async function renderItem(id) {
       <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
   document.getElementById('share-item').onclick = () => shareLink(inviteUrl(`#/item/${it.id}`), `${it.title}, ${t('{price} / day', { price: eur(it.price_per_day) })}. ShareShelf, Tallinn`);
-  if (!mine && !it.profiles?.verified_at) return;
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
     document.getElementById('own-delete')?.addEventListener('click', (e) => removeItem(it, e.currentTarget, () => { location.hash = '#/me'; }));
@@ -691,19 +692,10 @@ async function renderNew(editId = null) {
     if (!data || data.owner_id !== me.id || data.archived) { location.hash = '#/me'; return; }
     it = data; keep = [...it.photo_paths];
   }
-  if (!it && !profile?.verified_at) {
-    setView(`<h1>${t('List an item')}</h1>
-      <div class="card stack">
-        <h2>${t('Verify your identity first')}</h2>
-        <p>${t('To keep rentals safe, only owners verified by Stripe can rent things out. Stripe checks your ID document and bank account once; it usually takes a few minutes. The same step turns on payouts to your bank.')}</p>
-        <button class="btn" id="verify-go">${t('Verify with Stripe')}</button>
-      </div>`);
-    document.getElementById('verify-go').addEventListener('click', (e) => startPayouts(e.currentTarget));
-    return;
-  }
   setView(`
     ${it ? `<a class="link" href="#/item/${it.id}">${t('← Back to the listing')}</a>` : ''}
     <h1>${t(it ? 'Edit listing' : 'List an item')}</h1>
+    ${!it && !profile?.verified_at ? `<p class="note">${t('No verification needed to list. When someone sends a request, you verify once with Stripe (about 5 minutes) and then confirm it.')}</p>` : ''}
     <form id="new" class="stack">
       <div class="card stack">${it ? '<div class="previews" id="keep-previews"></div>' : ''}${photoPicker('ph', t(it ? 'Add more photos' : 'Photos'))}</div>
       <div class="card stack">
@@ -826,7 +818,7 @@ async function renderRentals() {
   await refreshUnread();
   const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
   const { data, error } = await sb.from('bookings')
-    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name), payouts(status,amount)')
+    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name,verified_at), payouts(status,amount)')
     .eq(col, me.id).order('created_at', { ascending: false });
   if (error) throw error;
   const box = document.getElementById('blist');
@@ -855,7 +847,12 @@ function bookingCard(b, urlOf, reviewed) {
   let actions = '';
   const paid = b.payment_status === 'authorized';
   const payOpen = b.start_date <= today();
-  if (owner && b.status === 'requested') {
+  const closesOn = fmtDate(new Date(new Date(b.created_at).getTime() + 3 * 86400000).toISOString().slice(0, 10));
+  const ownerUnverified = owner ? !profile?.verified_at : !b.owner?.verified_at;
+  if (owner && b.status === 'requested' && ownerUnverified) {
+    actions = `<div class="stack"><p class="note">${t('To confirm this request, verify your identity with Stripe once. It takes about 5 minutes. The request waits until {date}', { date: closesOn })}</p>
+      <div class="row"><button class="btn" data-act="verify">${t('Verify and confirm')}</button><button class="btn danger" type="button" data-act="decline" data-id="${b.id}">${t('Decline')}</button></div></div>`;
+  } else if (owner && b.status === 'requested') {
     actions = `<form class="stack" data-act="confirm" data-id="${b.id}">
       <label class="field">${t('Reply to {name}', { name: esc(other || t('the renter')) })}<textarea name="note" maxlength="500" required placeholder="${t('Where and when to meet, and how to reach you.')}"></textarea></label>
       <p class="muted small">${t('By confirming, you accept the <a href="../agreement.html" target="_blank">rental agreement</a>.')}</p>
@@ -877,7 +874,9 @@ function bookingCard(b, urlOf, reviewed) {
     b.renter_message ? `<div class="note"><b>${owner ? t('{name} wrote:', { name: esc(b.renter?.display_name || t('Renter')) }) : t('You wrote:')}</b>\n${esc(b.renter_message)}</div>` : '',
     b.owner_note ? `<div class="note"><b>${owner ? t('You replied:') : t('{name} replied:', { name: esc(b.owner?.display_name || t('Owner')) })}</b>\n${esc(b.owner_note)}</div>` : '',
   ].join('');
-  let hint = !owner && b.status === 'picked_up' ? `<p class="muted small">${t('When you return the item, the owner checks it in the app and closes the rental. Then the rent is charged and the deposit hold is released.')}</p>` : '';
+  let hint = !owner && b.status === 'requested' && ownerUnverified ? `<p class="muted small">${t('The owner is verifying their identity with Stripe. Then they can confirm your request. If they do not finish by {date}, the request closes and nothing is charged.', { date: closesOn })}</p>` : '';
+  if (b.closed_reason === 'owner_not_verified') hint += `<p class="muted small">${t(owner ? 'Closed: you did not verify in time.' : 'Closed: the owner did not verify in time. Nothing was charged.')}</p>`;
+  hint += !owner && b.status === 'picked_up' ? `<p class="muted small">${t('When you return the item, the owner checks it in the app and closes the rental. Then the rent is charged and the deposit hold is released.')}</p>` : '';
   if (b.status === 'confirmed' && !paid) {
     hint += !owner
       ? `<p class="muted small">${payOpen ? t('Pay by card before the pickup check. {sum} deposit is only held on your card.', { sum: eur(b.deposit) }) : t('Payment opens on the pickup day, {date}.', { date: fmtDate(b.start_date) })}</p>`
@@ -931,9 +930,11 @@ function stampAdvanced(box) {
 function progressTrack(b) {
   if (['declined', 'cancelled'].includes(b.status)) return '';
   const i = stepOf(b);
-  return `<div class="track" role="img" aria-label="${t('Step {n} of {total}', { n: i + 1, total: STEPS.length })}: ${t(STEPS[i])}">
+  const label = b.status === 'requested' && !b.owner?.verified_at && b.owner_id !== me.id ? 'Owner is verifying'
+    : b.status === 'requested' && b.owner_id === me.id && !profile?.verified_at ? 'Verify to confirm' : STEPS[i];
+  return `<div class="track" role="img" aria-label="${t('Step {n} of {total}', { n: i + 1, total: STEPS.length })}: ${t(label)}">
     <ol>${STEPS.map((_, k) => `<li class="${k < i || b.status === 'completed' ? 'done' : k === i ? 'now' : ''}"></li>`).join('')}</ol>
-    <span><b>${t(STEPS[i])}</b> · ${t('step {n} of {total}', { n: i + 1, total: STEPS.length })}</span>
+    <span><b>${t(label)}</b> · ${t('step {n} of {total}', { n: i + 1, total: STEPS.length })}</span>
   </div>`;
 }
 async function onBookingAction(e) {
@@ -941,6 +942,7 @@ async function onBookingAction(e) {
   if (!el) return;
   const act = el.dataset.act, id = el.dataset.id;
   if (e.type === 'click' && act === 'confirm') return; // the confirm form submits
+  if (act === 'verify') { try { sessionStorage.setItem('ss-after-verify', 'rentals'); } catch { /* private mode */ } return startPayouts(el); }
   if (e.type === 'submit') e.preventDefault();
   if (act === 'pay') {
     busy(el, true, t('Opening payment…'));
@@ -1239,12 +1241,14 @@ async function renderPayoutsReturn() {
     if (r.status === 'active') toast(r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.'));
     else toast(t('Stripe is still checking your details. We will send your money as soon as it is done.'));
   } catch (err) { fail(err); }
-  location.hash = '#/me';
+  let back = null;
+  try { back = sessionStorage.getItem('ss-after-verify'); sessionStorage.removeItem('ss-after-verify'); } catch { /* private mode */ }
+  if (back === 'rentals') { rentalsTab = 'lending'; location.hash = '#/rentals'; } else location.hash = '#/me';
 }
 function payoutsCard(acc, waiting) {
   const wait = waiting > 0 ? `<p class="small"><b>${t('Waiting for you: {sum}', { sum: eur(waiting) })}</b></p>` : '';
   if (!acc) return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')}</h2>
-    <p class="muted small">${t('To rent out your items, verify your identity with Stripe. Stripe checks your ID and bank account once; it usually takes a few minutes. Then the rent goes straight to your bank account.')}</p>${wait}
+    <p class="muted small">${t('You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.')}</p>${wait}
     <button class="btn" data-pay="connect">${t('Verify with Stripe')}</button></section>`;
   if (acc.status === 'active') return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')} <span class="status completed">${t('Verified')}</span></h2>
     <p class="muted small">${t('After each return check your share goes to your Stripe account, and Stripe sends it to your bank.')}</p>${wait}
