@@ -11,15 +11,15 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#5B2EFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Onest:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@500..800&family=Golos+Text:wght@400..700&display=swap">
 <style>
 :root{
   --bg:#FBFAFF; --band:#F1EDFF; --surface:#FFFFFF; --ink:#160F33; --muted:#6E6890;
   --pine:#5B2EFF; --pine-deep:#160F33; --pine-soft:#E4DCFF;
   --sun:#FFD23F; --coral:#FF5A4E; --coral-soft:#FFE3E0; --lilac:#E6FBF5; --mint:#2DD4A7; --pink:#FF8DB9;
   --line:#160F33; --on-pine:#FFFFFF;
-  --display:'Bricolage Grotesque','Arial Black',Arial,sans-serif;
-  --body:'Onest','Segoe UI',Arial,sans-serif;
+  --display:'Geologica','Golos Text',system-ui,sans-serif;
+  --body:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif;
   --r:22px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -36,7 +36,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--body);o
 img{max-width:100%;display:block}
 a{color:inherit}
 h1,h2,h3{font-family:var(--display);line-height:1.02;margin:0;text-wrap:balance}
-h2{font-size:clamp(34px,5.2vw,64px);font-weight:800;letter-spacing:-.03em}
+h2{font-size:clamp(32px,5vw,60px);font-weight:800;letter-spacing:-.025em}
 h3{font-size:22px;font-weight:700;letter-spacing:-.01em}
 p{margin:0}
 .wrap{max-width:1180px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left))}
@@ -82,7 +82,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .pill .dot{width:22px;height:22px;border-radius:50%;background:var(--pine-soft);display:grid;place-items:center}
 .pill .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--pine);animation:pulse 1.8s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pine) 60%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
-h1{font-size:clamp(46px,7.6vw,96px);font-weight:800;letter-spacing:-.045em;margin:22px 0 22px}
+h1{font-size:clamp(44px,7.2vw,90px);font-weight:800;letter-spacing:-.035em;margin:22px 0 22px}
 h1 .swap{position:relative;display:inline-grid;vertical-align:bottom;background:var(--sun);color:#160F33;padding:0 .18em;border-radius:.14em;transform:rotate(-1.5deg);overflow:hidden;height:1.06em}
 h1 .swap span{grid-area:1/1;line-height:1.06;transition:transform .55s cubic-bezier(.7,0,.2,1),opacity .4s}
 h1 .swap span.out{position:absolute;left:.18em;top:0;transform:translateY(-110%);opacity:0}
