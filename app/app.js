@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=29';
-import { agreementHtml } from './agreement.js?v=29';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=29';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=29';
+import { t, getLang, setLang, locale } from './i18n.js?v=30';
+import { agreementHtml } from './agreement.js?v=30';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=30';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=30';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-12.2';
+const APP_VERSION = '2026-12-12.3';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -254,7 +254,6 @@ async function router() {
   if (chatChannel && !path.startsWith('/chat/')) { sb.removeChannel(chatChannel); chatChannel = null; openChatId = null; }
   const tab = path.startsWith('/new') ? 'new' : path.startsWith('/edit') ? 'me' : /^\/(rentals|paid|handover|review|chat|agreement)/.test(path) ? 'rentals' : /^\/(me|payouts|pilot)/.test(path) ? 'me' : 'home';
   tabs.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
-  tabs.classList.toggle('no-fab', /^\/(new|edit|chat|handover|welcome)/.test(path));
   for (const [re, fn] of routes) {
     const m = path.match(re);
     if (m) {
@@ -1384,15 +1383,6 @@ function applyShell() {
   if (sel) sel.value = getLang();
 }
 document.getElementById('lang')?.addEventListener('change', (e) => { setLang(e.target.value); applyShell(); saveLang(); router(); });
-// The round "+" steps aside while you scroll down through content and comes back when you scroll up.
-let lastY = 0;
-addEventListener('scroll', () => {
-  const y = scrollY;
-  if (Math.abs(y - lastY) < 8) return;
-  tabs.classList.toggle('fab-away', y > lastY && y > 80);
-  lastY = y;
-}, { passive: true });
-addEventListener('hashchange', () => { tabs.classList.remove('fab-away'); lastY = 0; });
 // Theme: follows the phone unless the user picked one here or on shareshelf.ee.
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (document.documentElement.getAttribute('data-theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
