@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=27';
-import { agreementHtml } from './agreement.js?v=27';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText } from './geo.js?v=27';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=27';
+import { t, getLang, setLang, locale } from './i18n.js?v=28';
+import { agreementHtml } from './agreement.js?v=28';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=28';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=28';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-11.2';
+const APP_VERSION = '2026-12-12.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -518,6 +518,7 @@ async function renderHome() {
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats">${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
       <button class="chip" id="near" style="align-self:flex-start" aria-pressed="${!!myPos()}">${t('Nearest first')}</button>
+      <p class="muted small" id="near-why" hidden></p>
       ${seenTip('near') || myPos() ? '' : `<p class="note tip" id="tip-near"><span>${t('New: see how far each item is from you. Tap “Nearest first”.')}</span><button class="link" aria-label="${t('Close')}">✕</button></p>`}
     </div>
     <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>
@@ -536,6 +537,12 @@ async function renderHome() {
     const q = homeFilter.q.toLowerCase();
     const list = data.filter((i) => (homeFilter.cat === 'All' || i.category === homeFilter.cat) &&
       (!q || (i.title + ' ' + i.category + ' ' + i.district).toLowerCase().includes(q)));
+    const why = document.getElementById('near-why');
+    if (why) {
+      const placed = data.some((i) => i.owner_id !== me.id && i.area_lat != null);
+      why.hidden = !myPos() || (placed && !farAway());
+      why.textContent = !myPos() ? '' : !placed ? t('Location is on. Distances will appear as soon as owners add a place to their items.') : t('You seem to be far from Tallinn, so the distances are large.');
+    }
     if (myPos()) { // nearest first; items without a place stay at the end, newest first
       const km = new Map(list.map((i) => [i, distanceKm(i) ?? 1e9]));
       list.sort((a, b) => km.get(a) - km.get(b));
@@ -1262,7 +1269,7 @@ async function onPayoutsAction(e) {
 
 async function renderMe() {
   const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }, { count: invited }] = await Promise.all([
-    sb.from('items').select('id,title,price_per_day,is_active,photo_paths,renewed_at,auto_hidden_at').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
+    sb.from('items').select('id,title,price_per_day,is_active,photo_paths,renewed_at,auto_hidden_at,area_lat').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
     sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
     sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
@@ -1290,6 +1297,7 @@ async function renderMe() {
       <h2>${t('Your items')}</h2>
       ${items.length ? items.map((i) => `<div class="card stack" style="gap:8px">
         <div class="spread"><a href="#/item/${i.id}" style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${esc(i.title)}</b></a><span class="meta">${t('{price} / day', { price: eur(i.price_per_day) })}${i.is_active ? '' : ' · ' + t('hidden')}</span></div>
+        ${i.is_active && i.area_lat == null ? `<p class="meta"><a href="#/edit/${i.id}">${t('Add a place')}</a> · ${t('so neighbours see how far it is')}</p>` : ''}
         ${i.auto_hidden_at && !i.is_active ? `<p class="meta">${t('Hidden automatically after 30 days without changes.')}</p>` : i.is_active && daysLeft(i) <= 7 ? `<p class="note">${t('Hides from the catalogue in {n} d. Still renting it out?', { n: daysLeft(i) })}</p><button class="btn secondary" data-renew="${i.id}">${t('Still available')}</button>` : ''}
         <div class="row small"><a class="link" href="#/edit/${i.id}">${t('Edit')}</a><button class="link" data-toggle="${i.id}">${t(i.is_active ? 'Hide' : 'Show again')}</button><button class="link danger-link" data-del="${i.id}">${t('Delete')}</button></div>
       </div>`).join('') : `<p class="muted">${t('You have not listed anything yet.')} <a href="#/new">${t('List an item')}</a></p>`}

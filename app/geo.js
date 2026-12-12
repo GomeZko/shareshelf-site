@@ -1,6 +1,6 @@
 // Distance to items. The renter's position stays on this device and is never sent anywhere.
 // Items carry only the centre of a ~500 m square (see supabase/014_item_area.sql).
-import { t, locale } from './i18n.js?v=27';
+import { t, locale } from './i18n.js?v=28';
 
 let pos = null; // renter's position, in memory only
 export const myPos = () => pos;
@@ -12,15 +12,26 @@ export const coarse = ({ lat, lng }) => ({
 });
 export const inTallinn = ({ lat, lng }) => lat >= 59.2 && lat <= 59.7 && lng >= 24.2 && lng <= 25.4;
 
-export function locate() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) { reject(new Error('no geolocation')); return; }
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject,
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60000 });
-  });
+const ask = (opts) => new Promise((resolve, reject) => {
+  navigator.geolocation.getCurrentPosition((p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }), reject, opts);
+});
+// A quick network-based position first; some Android phones only answer with GPS, so ask again with it.
+export async function locate() {
+  if (!navigator.geolocation) throw Object.assign(new Error('no geolocation'), { code: 2 });
+  try {
+    return await ask({ enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60000 });
+  } catch (err) {
+    if (err?.code === 1) throw err;
+    return ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
 }
-export const locateError = (err) => t(err?.code === 1 ? 'Location is off. Allow it for ShareShelf in your browser settings.' : 'Could not find your location. Please try again.');
+// 1 = blocked (by the site permission or by the phone's own settings), 2 = no position, 3 = too slow.
+export const locateError = (err) => t(
+  err?.code === 1 ? 'Location is blocked. Check two places: the site permission in your browser, and Location Services for your browser in the phone settings.'
+  : err?.code === 3 ? 'Finding your location took too long. Please try again.'
+  : 'Your phone could not find your location. Turn on Location Services (GPS) and try again.');
+// Far from Tallinn centre? Then every distance will look huge, so say why.
+export const farAway = () => !!pos && distanceKm({ area_lat: 59.437, area_lng: 24.7536 }) > 40;
 
 const remember = (on) => { try { on ? localStorage.setItem('ss-near', '1') : localStorage.removeItem('ss-near'); } catch { /* private mode */ } };
 export async function turnOn() { pos = await locate(); remember(true); }

@@ -325,6 +325,13 @@ const ET = {
   "New: see how far each item is from you. Tap “Nearest first”.": "Uus: vaata, kui kaugel asjad sinust on. Vajuta „Lähemad enne“.",
   "Close": "Sulge",
   "A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.": "Kuulutus peidetakse, kui 30 päeva jooksul midagi ei muutu. Päevi jäänud: {n}. Nädal enne seda saad seda profiilis pikendada.",
+  "Location is blocked. Check two places: the site permission in your browser, and Location Services for your browser in the phone settings.": "Asukoht on blokeeritud. Kontrolli kahte kohta: saidi luba brauseris ja asukohateenuseid oma brauserile telefoni seadetes.",
+  "Finding your location took too long. Please try again.": "Asukoha leidmine võttis liiga kaua. Proovi uuesti.",
+  "Your phone could not find your location. Turn on Location Services (GPS) and try again.": "Telefon ei leidnud sinu asukohta. Lülita asukohateenused (GPS) sisse ja proovi uuesti.",
+  "Location is on. Distances will appear as soon as owners add a place to their items.": "Asukoht on sees. Kaugused ilmuvad kohe, kui omanikud oma asjadele koha lisavad.",
+  "You seem to be far from Tallinn, so the distances are large.": "Tundub, et oled Tallinnast kaugel, seepärast on kaugused suured.",
+  "Add a place": "Lisa koht",
+  "so neighbours see how far it is": "et naabrid näeksid, kui kaugel see on",
 };
 
 const RU = {
@@ -634,6 +641,13 @@ const RU = {
   "New: see how far each item is from you. Tap “Nearest first”.": "Новое: узнайте, как далеко от вас вещи. Нажмите «Сначала ближайшие».",
   "Close": "Закрыть",
   "A listing hides after 30 days without changes. Days left: {n}. A week before that, you can extend it in your profile.": "Объявление скроется через 30 дней без изменений. Осталось дней: {n}. За неделю до этого его можно продлить в профиле.",
+  "Location is blocked. Check two places: the site permission in your browser, and Location Services for your browser in the phone settings.": "Геолокация заблокирована. Проверьте два места: разрешение для сайта в браузере и службы геолокации для браузера в настройках телефона.",
+  "Finding your location took too long. Please try again.": "Определение места заняло слишком много времени. Попробуйте ещё раз.",
+  "Your phone could not find your location. Turn on Location Services (GPS) and try again.": "Телефон не смог определить место. Включите службы геолокации (GPS) и попробуйте снова.",
+  "Location is on. Distances will appear as soon as owners add a place to their items.": "Геолокация включена. Расстояния появятся, как только владельцы укажут место у своих вещей.",
+  "You seem to be far from Tallinn, so the distances are large.": "Похоже, вы далеко от Таллинна, поэтому расстояния большие.",
+  "Add a place": "Указать место",
+  "so neighbours see how far it is": "чтобы соседи видели расстояние",
 };
 
 const DICT = { et: ET, ru: RU };
