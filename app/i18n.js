@@ -347,6 +347,11 @@ const ET = {
   "Verify with Stripe to confirm": "Kinnitamiseks tuvasta end Stripe’is",
   "{name} is verifying to confirm": "{name} tuvastab end kinnitamiseks",
   "You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Asju saad lisada ka ilma selleta. Rendi kinnitamiseks ja raha saamiseks tuvasta oma isik korra Stripe’is; see võtab tavaliselt mõne minuti. Seejärel laekub rent otse sinu pangakontole.",
+  "Translated automatically": "Automaatne tõlge",
+  "Original text": "Originaaltekst",
+  "Show original": "Näita originaali",
+  "Show translation": "Näita tõlget",
+  "Write in any language. People who use the app in another language see an automatic translation.": "Kirjuta mis tahes keeles. Teist keelt kasutavad inimesed näevad automaatset tõlget.",
 };
 
 const RU = {
@@ -678,6 +683,11 @@ const RU = {
   "Verify with Stripe to confirm": "Пройдите проверку Stripe, чтобы подтвердить",
   "{name} is verifying to confirm": "{name} проходит проверку, чтобы подтвердить",
   "You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.": "Размещать вещи можно и без неё. Чтобы подтвердить аренду и получать деньги, один раз пройдите проверку личности в Stripe — обычно это несколько минут. Затем деньги будут приходить прямо на ваш счёт.",
+  "Translated automatically": "Переведено автоматически",
+  "Original text": "Оригинальный текст",
+  "Show original": "Показать оригинал",
+  "Show translation": "Показать перевод",
+  "Write in any language. People who use the app in another language see an automatic translation.": "Пишите на любом языке. Те, у кого приложение на другом языке, увидят автоматический перевод.",
 };
 
 const DICT = { et: ET, ru: RU };

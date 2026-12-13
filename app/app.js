@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=30';
-import { agreementHtml } from './agreement.js?v=30';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=30';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=30';
+import { t, getLang, setLang, locale } from './i18n.js?v=31';
+import { agreementHtml } from './agreement.js?v=31';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=31';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=31';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-12.3';
+const APP_VERSION = '2026-12-13.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -35,6 +35,13 @@ const toastEl = document.getElementById('toast');
 
 let sb = null;
 let me = null;        // auth user
+// Listings are translated automatically (supabase/016_translations.sql). Owners, and anyone who taps
+// "Show original", see the owner's own words.
+const showOriginal = new Set();
+const trOf = (it) => (it && it.owner_id !== me?.id && !showOriginal.has(it.id) && it.tr?.[getLang()]) || null;
+// Bookings load the item title together with its translation into the reader's language.
+const ITEM_T = () => `title,tr_title:tr->${getLang()}->>title`;
+const bookingTitle = (b) => (b.owner_id !== me?.id && b.items?.tr_title) || b.items?.title || t('Item');
 let profile = null;   // public.profiles row
 let chatChannel = null, openChatId = null, inboxChannel = null;
 let unreadByBooking = {};
@@ -423,14 +430,14 @@ async function renderWelcome() {
 // ---------- "what's next" banner on the explore page ----------
 async function showNextUp() {
   const { data, error } = await sb.from('bookings')
-    .select('id,status,payment_status,start_date,end_date,renter_id,owner_id,items(title),renter:profiles!bookings_renter_id_fkey(display_name),owner:profiles!bookings_owner_id_fkey(display_name,verified_at)')
+    .select(`id,status,payment_status,start_date,end_date,renter_id,owner_id,items(${ITEM_T()}),renter:profiles!bookings_renter_id_fkey(display_name),owner:profiles!bookings_owner_id_fkey(display_name,verified_at)`)
     .or(`renter_id.eq.${me.id},owner_id.eq.${me.id}`).in('status', ['requested', 'confirmed', 'picked_up']);
   const box = document.getElementById('nextup');
   if (error || !box || !data?.length) return;
   const now = today();
   const cards = data.map((b) => {
     const owner = b.owner_id === me.id;
-    const v = { item: esc(b.items?.title || t('Item')), name: esc((owner ? b.renter : b.owner)?.display_name || t('ShareShelf user')), date: fmtDate(b.end_date), start: fmtDate(b.start_date) };
+    const v = { item: esc(bookingTitle(b)), name: esc((owner ? b.renter : b.owner)?.display_name || t('ShareShelf user')), date: fmtDate(b.end_date), start: fmtDate(b.start_date) };
     const paid = ['authorized', 'captured'].includes(b.payment_status);
     if (b.status === 'requested') return owner ? [0, 'act', t('{name} wants to rent {item}', v), t(profile?.verified_at ? 'Confirm or decline' : 'Verify with Stripe to confirm'), b, 'lending']
       : [5, 'info', t(b.owner?.verified_at ? 'Waiting for {name} to reply' : '{name} is verifying to confirm', v), v.item, b, 'renting'];
@@ -527,7 +534,7 @@ async function renderHome() {
   showNextUp().catch((err) => console.warn("next up", err));
   showWanted().catch((err) => console.warn("wanted", err));
   const { data, error } = await sb.from('items')
-    .select('id,title,category,price_per_day,district,area_lat,area_lng,photo_paths,owner_id,profiles(display_name,verified_at)')
+    .select('id,title,category,price_per_day,district,area_lat,area_lng,photo_paths,owner_id,profiles(display_name,verified_at),tr_en:tr->en->>title,tr_et:tr->et->>title,tr_ru:tr->ru->>title')
     .eq('is_active', true).order('created_at', { ascending: false }).limit(200);
   if (error) throw error;
   document.getElementById('list')?.removeAttribute('aria-busy');
@@ -537,7 +544,7 @@ async function renderHome() {
   const draw = () => {
     const q = homeFilter.q.toLowerCase();
     const list = data.filter((i) => (homeFilter.cat === 'All' || i.category === homeFilter.cat) &&
-      (!q || (i.title + ' ' + i.category + ' ' + i.district).toLowerCase().includes(q)));
+      (!q || [i.title, i.tr_en, i.tr_et, i.tr_ru, i.category, t(i.category), i.district].join(' ').toLowerCase().includes(q)));
     const why = document.getElementById('near-why');
     if (why) {
       const placed = data.some((i) => i.owner_id !== me.id && i.area_lat != null);
@@ -557,7 +564,7 @@ async function renderHome() {
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
       <a class="item-card" href="#/item/${i.id}">
         <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(t(i.category))}</div>
-        <div class="body"><span class="title">${esc(i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : distanceText(i) ? ' · ' + distanceText(i) : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
+        <div class="body"><span class="title">${esc((i.owner_id !== me.id && i['tr_' + getLang()]) || i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) })}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : distanceText(i) ? ' · ' + distanceText(i) : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
       </a>`).join('')}</div>`;
   };
   draw();
@@ -604,18 +611,20 @@ async function renderItem(id) {
   const avg = ratings.length ? (ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1) : null;
   const mine = it.owner_id === me.id;
   const ownerName = it.profiles?.display_name || t('ShareShelf user');
+  const trd = trOf(it), canTranslate = !mine && !!it.tr?.[getLang()];
   if (!mine) restore().then(() => { const el = document.getElementById('dist-km'); if (el && location.hash.includes(it.id) && distanceText(it)) el.textContent = ' · ' + distanceText(it); });
   setView(`
     <a class="link" href="#/">${t('← Back')}</a>
     ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(t(it.category))}</div>`}
     <div class="stack" style="gap:8px">
       <span class="meta">${esc(t(it.category))} · ${esc(it.district)}</span>
-      <h1>${esc(it.title)}</h1>
+      <h1 id="it-title">${esc(trd?.title || it.title)}</h1>
+      ${canTranslate ? `<p class="meta tr-note"><span id="tr-state">${t(trd ? 'Translated automatically' : 'Original text')}</span> · <button class="link" id="tr-toggle">${t(trd ? 'Show original' : 'Show translation')}</button></p>` : ''}
       <p class="big-price">${eur(it.price_per_day)} <span>${t('per day')}</span></p>
     </div>
     <button class="btn secondary" id="share-item" style="align-self:flex-start">${t('Share this item')}</button>
     <div class="card owner"><span class="avatar" aria-hidden="true">${esc(initials(ownerName))}</span><div><b>${esc(ownerName)}</b>${verifiedBadge(it.profiles)}<span class="meta">${t('Owner')} · ${avg ? `★ ${avg} (${ratings.length})` : t('no ratings yet')}</span></div></div>
-    ${it.description ? `<p style="white-space:pre-wrap">${esc(it.description)}</p>` : ''}
+    ${it.description ? `<p id="it-desc" style="white-space:pre-wrap">${esc(trd?.description || it.description)}</p>` : ''}
     <div class="facts">
       <div class="fact"><span>${t('deposit')}</span><b>${eur(it.deposit)}</b></div>
       <div class="fact"><span>${t('item value')}</span><b>${eur(it.item_value)}</b></div>
@@ -640,6 +649,14 @@ async function renderItem(id) {
       <button class="btn block" id="send">${t('Send booking request')}</button>
       <p class="muted small">${t('Nothing is charged now. After the owner confirms, you pay by card in the app on the pickup day. The deposit is only held on your card and released after the return check.')} <a href="../terms.html" target="_blank">${t('Terms')}</a></p>
     </form>`}`);
+  document.getElementById('tr-toggle')?.addEventListener('click', (e) => {
+    if (showOriginal.has(it.id)) showOriginal.delete(it.id); else showOriginal.add(it.id);
+    const x = trOf(it);
+    document.getElementById('it-title').textContent = x?.title || it.title;
+    const d = document.getElementById('it-desc'); if (d) d.textContent = x?.description || it.description;
+    document.getElementById('tr-state').textContent = t(x ? 'Translated automatically' : 'Original text');
+    e.target.textContent = t(x ? 'Show original' : 'Show translation');
+  });
   document.getElementById('share-item').onclick = () => shareLink(inviteUrl(`#/item/${it.id}`), `${it.title}, ${t('{price} / day', { price: eur(it.price_per_day) })}. ShareShelf, Tallinn`);
   if (mine) {
     document.getElementById('own-toggle')?.addEventListener('click', () => toggleItem(it, () => renderItem(id)));
@@ -705,6 +722,7 @@ async function renderNew(editId = null) {
         </div>
         <div class="stack" style="gap:6px" id="area"></div>
         <label class="field">${t('Description')}<textarea id="desc" maxlength="1000" placeholder="${t("What's included, condition, anything the renter should know.")}"></textarea></label>
+        <p class="meta">${t('Write in any language. People who use the app in another language see an automatic translation.')}</p>
       </div>
       <div class="card stack">
         <div class="grid2">
@@ -817,7 +835,7 @@ async function renderRentals() {
   await refreshUnread();
   const col = rentalsTab === 'renting' ? 'renter_id' : 'owner_id';
   const { data, error } = await sb.from('bookings')
-    .select('*, items(title,photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name,verified_at), payouts(status,amount)')
+    .select(`*, items(${ITEM_T()},photo_paths), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name,verified_at), payouts(status,amount)`)
     .eq(col, me.id).order('created_at', { ascending: false });
   if (error) throw error;
   const box = document.getElementById('blist');
@@ -898,7 +916,7 @@ function bookingCard(b, urlOf, reviewed) {
     <div class="head">
       <div class="thumb">${img ? `<img src="${img}" alt="">` : ''}</div>
       <div class="stack" style="gap:2px;min-width:0">
-        <b>${esc(b.items?.title || t('Item'))}</b>
+        <b>${esc(bookingTitle(b))}</b>
         <span class="meta">${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · ${eur(b.total)}${owner ? '' : ` + ${eur(b.service_fee)} ${t('fee')}`} · ${t('deposit')} ${eur(b.deposit)}</span>
         <span class="meta">${t(owner ? 'Renter' : 'Owner')}: ${esc(other || t('ShareShelf user'))}</span>
       </div>
@@ -980,7 +998,7 @@ async function renderPaid(id) {
 
 // ---------- pickup and return checks ----------
 async function renderHandover(id, kind) {
-  const { data: b, error } = await sb.from('bookings').select('*, items(title)').eq('id', id).maybeSingle();
+  const { data: b, error } = await sb.from('bookings').select(`*, items(${ITEM_T()})`).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!b) { location.hash = '#/rentals'; return; }
   const isReturn = kind === 'return';
@@ -989,7 +1007,7 @@ async function renderHandover(id, kind) {
   const files = [];
   setView(`
     <a class="link" href="#/rentals">${t('← Rentals')}</a>
-    <div class="stack"><span class="meta">${esc(b.items?.title || '')}</span><h1>${t(isReturn ? 'Return check' : 'Pickup check')}</h1>
+    <div class="stack"><span class="meta">${esc(bookingTitle(b))}</span><h1>${t(isReturn ? 'Return check' : 'Pickup check')}</h1>
     <p class="muted">${t(isReturn ? 'Check the item together with the renter. Tap Accepted only when everything is fine; this closes the rental.' : 'Check the item together before it leaves. Photos show the condition at pickup if there is a question later.')}</p></div>
     ${isReturn && pickupUrls.length ? `<div class="card stack"><h3>${t('Photos from pickup')}</h3><div class="previews">${pickupUrls.map((u) => `<div class="preview"><img src="${u}" alt="${t('Pickup photo')}"></div>`).join('')}</div></div>` : ''}
     <form id="ho" class="stack">
@@ -1040,7 +1058,7 @@ async function renderHandover(id, kind) {
 // ---------- rental agreement for one booking ----------
 async function renderAgreement(id) {
   const { data: b, error } = await sb.from('bookings')
-    .select('*, items(title,item_value), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .select(`*, items(${ITEM_T()},item_value), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)`)
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!b) { location.hash = '#/rentals'; return; }
@@ -1060,7 +1078,7 @@ async function renderAgreement(id) {
 
 // ---------- ratings ----------
 async function renderReview(id) {
-  const { data: b, error } = await sb.from('bookings').select('*, items(title), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)').eq('id', id).maybeSingle();
+  const { data: b, error } = await sb.from('bookings').select(`*, items(${ITEM_T()}), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)`).eq('id', id).maybeSingle();
   if (error) throw error;
   if (!b) { location.hash = '#/rentals'; return; }
   const iAmOwner = b.owner_id === me.id;
@@ -1069,7 +1087,7 @@ async function renderReview(id) {
   setView(`
     <a class="link" href="#/rentals">${t('← Rentals')}</a>
     <h1>${t('Rate {name}', { name: esc(otherName || t('the other person')) })}</h1>
-    <p class="muted">${esc(b.items?.title || '')}</p>
+    <p class="muted">${esc(bookingTitle(b))}</p>
     <form id="rv" class="stack card">
       <div class="stars" role="group" aria-label="${t('Rating')}">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" aria-pressed="false" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
       <label class="field">${t('Comment (optional)')}<textarea id="cm" maxlength="500"></textarea></label>
@@ -1139,7 +1157,7 @@ function messageHtml(m, urls) {
 }
 async function renderChat(id) {
   const { data: b, error } = await sb.from('bookings')
-    .select('*, items(title), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)')
+    .select(`*, items(${ITEM_T()}), renter:profiles!bookings_renter_id_fkey(display_name), owner:profiles!bookings_owner_id_fkey(display_name)`)
     .eq('id', id).maybeSingle();
   if (error) throw error;
   if (!b) { location.hash = '#/rentals'; return; }
@@ -1150,7 +1168,7 @@ async function renderChat(id) {
   const closed = ['declined', 'cancelled'].includes(b.status);
   setView(`
     <a class="link" href="#/rentals">${t('← Rentals')}</a>
-    <div class="stack" style="gap:2px"><h1>${esc(other)}</h1><span class="meta">${esc(b.items?.title || '')} · ${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · <span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span></span></div>
+    <div class="stack" style="gap:2px"><h1>${esc(other)}</h1><span class="meta">${esc(bookingTitle(b))} · ${fmtDate(b.start_date)} – ${fmtDate(b.end_date)} · <span class="status ${b.status}">${t(STATUS_TEXT[b.status])}</span></span></div>
     <div class="chat" id="chat" aria-live="polite">
       ${b.renter_message ? `<div class="msg ${owner ? '' : 'mine'}"><p>${esc(b.renter_message)}</p><time>${t('Booking request')}</time></div>` : ''}
       ${b.owner_note ? `<div class="msg ${owner ? 'mine' : ''}"><p>${esc(b.owner_note)}</p><time>${t('Reply on confirmation')}</time></div>` : ''}

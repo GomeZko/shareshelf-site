@@ -6,6 +6,7 @@
 // Secrets (Supabase > Edge Functions > Secrets):
 //   RESEND_API_KEY  required, from resend.com
 //   MAIL_FROM       optional, default "ShareShelf <notify@shareshelf.ee>"
+//   DEEPL_API_KEY   for automatic translation of listings, from deepl.com/pro-api
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 
@@ -220,6 +221,51 @@ async function requestEmails() {
   return { sent };
 }
 
+// ---------- automatic translation of listings (DeepL, secret DEEPL_API_KEY) ----------
+// Called by the database after a listing is saved, and every 10 minutes as a safety net.
+// It only takes listings that still need a translation, so calling it more often costs nothing.
+const DEEPL_KEY = Deno.env.get('DEEPL_API_KEY') ?? '';
+const DEEPL_URL = DEEPL_KEY.endsWith(':fx') ? 'https://api-free.deepl.com/v2/translate' : 'https://api.deepl.com/v2/translate';
+const DEEPL_TARGET: Record<Lang, string> = { en: 'EN-GB', et: 'ET', ru: 'RU' };
+
+async function deepl(text: string[], lang: Lang) {
+  const res = await fetch(DEEPL_URL, {
+    method: 'POST',
+    headers: { Authorization: `DeepL-Auth-Key ${DEEPL_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, target_lang: DEEPL_TARGET[lang], preserve_formatting: true }),
+  });
+  if (!res.ok) throw new Error(`DeepL ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const out = await res.json() as { translations: { detected_source_language: string; text: string }[] };
+  return out.translations;
+}
+
+async function translateItems() {
+  if (!DEEPL_KEY) return { translated: 0, error: 'DEEPL_API_KEY is not set' };
+  const { data: items, error } = await admin.rpc('claim_translations', { p_limit: 10 });
+  if (error) throw error;
+  let translated = 0;
+  for (const it of (items ?? []) as { id: string; title: string; description: string | null }[]) {
+    try {
+      const text = it.description ? [it.title, it.description] : [it.title];
+      // English first: most listings are in Estonian or Russian, so this call is rarely wasted.
+      const en = await deepl(text, 'en');
+      // The longer text tells the language more reliably than a short title.
+      const src = en[en.length - 1].detected_source_language.toLowerCase();
+      const pack = (r: { text: string }[]) => ({ title: r[0].text, ...(it.description ? { description: r[1].text } : {}) });
+      const tr: Record<string, unknown> = {};
+      if (src !== 'en') tr.en = pack(en);
+      for (const l of ['et', 'ru'] as Lang[]) if (l !== src) tr[l] = pack(await deepl(text, l));
+      const { data: saved } = await admin.rpc('save_translation',
+        { p_id: it.id, p_title: it.title, p_description: it.description, p_src: src, p_tr: tr });
+      if (saved) translated++;
+    } catch (e) {
+      console.error('translate', it.id, e);
+      if (String(e).includes('DeepL 456')) break;   // monthly quota used up: try again later
+    }
+  }
+  return { translated };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -227,6 +273,7 @@ Deno.serve(async (req) => {
     const body = await req.json();
     if (body?.type === 'expiring') { await remindExpiring(); return json({ ok: true }); }
     if (body?.type === 'requests') return json(await requestEmails());
+    if (body?.type === 'translate') return json(await translateItems());
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const { data: auth } = await admin.auth.getUser(token);
     const caller = auth?.user;
