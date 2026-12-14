@@ -239,28 +239,37 @@ async function deepl(text: string[], lang: Lang) {
   return out.translations;
 }
 
+// Listings (title + description) and "looking for" requests (title + note) work the same way.
+const TRANSLATE = [
+  { claim: 'claim_translations', save: 'save_translation', body: 'description', param: 'p_description' },
+  { claim: 'claim_wanted_translations', save: 'save_wanted_translation', body: 'note', param: 'p_note' },
+];
+
 async function translateItems() {
   if (!DEEPL_KEY) return { translated: 0, error: 'DEEPL_API_KEY is not set' };
-  const { data: items, error } = await admin.rpc('claim_translations', { p_limit: 10 });
-  if (error) throw error;
   let translated = 0;
-  for (const it of (items ?? []) as { id: string; title: string; description: string | null }[]) {
-    try {
-      const text = it.description ? [it.title, it.description] : [it.title];
-      // English first: most listings are in Estonian or Russian, so this call is rarely wasted.
-      const en = await deepl(text, 'en');
-      // The longer text tells the language more reliably than a short title.
-      const src = en[en.length - 1].detected_source_language.toLowerCase();
-      const pack = (r: { text: string }[]) => ({ title: r[0].text, ...(it.description ? { description: r[1].text } : {}) });
-      const tr: Record<string, unknown> = {};
-      if (src !== 'en') tr.en = pack(en);
-      for (const l of ['et', 'ru'] as Lang[]) if (l !== src) tr[l] = pack(await deepl(text, l));
-      const { data: saved } = await admin.rpc('save_translation',
-        { p_id: it.id, p_title: it.title, p_description: it.description, p_src: src, p_tr: tr });
-      if (saved) translated++;
-    } catch (e) {
-      console.error('translate', it.id, e);
-      if (String(e).includes('DeepL 456')) break;   // monthly quota used up: try again later
+  for (const kind of TRANSLATE) {
+    const { data: rows, error } = await admin.rpc(kind.claim, { p_limit: 10 });
+    if (error) { console.error('translate', kind.claim, error); continue; }   // e.g. 017 not run yet
+    for (const it of (rows ?? []) as Record<string, string | null>[]) {
+      try {
+        const title = it.title!, body = it[kind.body];
+        const text = body ? [title, body] : [title];
+        // English first: most texts are in Estonian or Russian, so this call is rarely wasted.
+        const en = await deepl(text, 'en');
+        // The longer text tells the language more reliably than a short title.
+        const src = en[en.length - 1].detected_source_language.toLowerCase();
+        const pack = (r: { text: string }[]) => ({ title: r[0].text, ...(body ? { [kind.body]: r[1].text } : {}) });
+        const tr: Record<string, unknown> = {};
+        if (src !== 'en') tr.en = pack(en);
+        for (const l of ['et', 'ru'] as Lang[]) if (l !== src) tr[l] = pack(await deepl(text, l));
+        const { data: saved } = await admin.rpc(kind.save,
+          { p_id: it.id, p_title: title, [kind.param]: body, p_src: src, p_tr: tr });
+        if (saved) translated++;
+      } catch (e) {
+        console.error('translate', it.id, e);
+        if (String(e).includes('DeepL 456')) return { translated };   // monthly quota used up: try again later
+      }
     }
   }
   return { translated };

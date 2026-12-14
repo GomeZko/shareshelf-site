@@ -2,13 +2,13 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=31';
-import { agreementHtml } from './agreement.js?v=31';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=31';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=31';
+import { t, getLang, setLang, locale } from './i18n.js?v=32';
+import { agreementHtml } from './agreement.js?v=32';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=32';
+import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=32';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
-const APP_VERSION = '2026-12-13.1';
+const APP_VERSION = '2026-12-15.1';
 
 const CATEGORIES = ['Tools', 'Camping', 'Sports', 'Photo & video', 'Electronics', 'Party', 'Home', 'Other'];
 const DISTRICTS = ['Kesklinn', 'Põhja-Tallinn', 'Kristiine', 'Mustamäe', 'Haabersti', 'Nõmme', 'Lasnamäe', 'Pirita', 'Other'];
@@ -458,12 +458,12 @@ async function showNextUp() {
 
 // ---------- "looking for" requests ----------
 async function showWanted() {
-  const { data } = await sb.from('wanted').select('id,title,district,needed_on,user_id,profiles(display_name)').eq('status', 'open').order('created_at', { ascending: false }).limit(10);
+  const { data } = await sb.from('wanted').select(`id,title,district,needed_on,user_id,profiles(display_name),tr_title:tr->${getLang()}->>title`).eq('status', 'open').order('created_at', { ascending: false }).limit(10);
   const box = document.getElementById('wanted');
   if (!box) return;
   box.innerHTML = `<div class="spread"><h2>${t('Neighbours are looking for')}</h2><a class="link small" href="#/wanted/new">${t('Ask for an item')}</a></div>
     ${data?.length ? `<div class="wanted-row">${data.map((w) => `<div class="wanted-card">
-      <b>${esc(w.title)}</b>
+      <b${w.user_id !== me.id && w.tr_title ? ` title="${esc(w.title)}"` : ''}>${esc((w.user_id !== me.id && w.tr_title) || w.title)}</b>
       <span class="meta">${esc(w.profiles?.display_name || t('ShareShelf user'))}${w.district ? ' · ' + esc(t(w.district)) : ''}${w.needed_on ? ' · ' + fmtDate(w.needed_on) : ''}</span>
       ${w.user_id === me.id ? `<button class="link small" data-close-w="${w.id}">${t('Close request')}</button>` : `<a class="btn secondary" href="#/new?w=${w.id}">${t('I have one')}</a>`}
     </div>`).join('')}</div>` : `<p class="muted small">${t('Nobody is looking for anything right now. Need something that is not in the catalogue? Ask for it.')}</p>`}`;
@@ -758,10 +758,11 @@ async function renderNew(editId = null) {
   if (wantedId) {
     const { data: w } = await sb.from('wanted').select('*').eq('id', wantedId).maybeSingle();
     if (w) {
-      document.getElementById('title').value = w.title;
+      const wt = w.tr?.[getLang()]?.title || w.title;   // in the owner's language when translated
+      document.getElementById('title').value = wt;
       if (w.category) document.getElementById('cat').value = w.category;
       if (w.district) document.getElementById('dist').value = w.district;
-      document.querySelector('#new').insertAdjacentHTML('afterbegin', `<p class="note">${t('Listing for a request: “{title}”. We will let them know when you publish.', { title: esc(w.title) })}</p>`);
+      document.querySelector('#new').insertAdjacentHTML('afterbegin', `<p class="note">${t('Listing for a request: “{title}”. We will let them know when you publish.', { title: esc(wt) })}</p>`);
     }
   }
   if (it) {
