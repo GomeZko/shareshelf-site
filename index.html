@@ -402,6 +402,20 @@ footer{background:#160F33;color:#C9C3DE;padding-block:64px 36px}
 main,footer{transition:opacity .2s ease}
 .switching main,.switching footer{opacity:0}
 @media (max-width:360px){.lang button{padding:0 8px}}
+/* calmer pass: fewer template tricks, more plain product */
+.eyebrow,.pill,.marquee,.sticker{display:none}
+.waitlist::after{content:none}
+h1 .swap{transform:none}
+.t1,.stack:hover .t1{transform:rotate(-2deg)}
+.t2,.stack:hover .t2{transform:rotate(2deg)}
+.t3,.stack:hover .t3{transform:none}
+.tag,.t2,.t3{box-shadow:0 14px 34px rgba(22,15,51,.14)}
+.step,.step:nth-child(n){background:var(--surface);color:inherit;border-width:1.5px}
+.step:nth-child(n) p{color:var(--muted)}
+.step:hover,.partner:hover{transform:none;box-shadow:none}
+.step .n,.step:nth-child(4) .n{font:700 15px var(--body);letter-spacing:0;color:var(--muted);-webkit-text-stroke:0;margin-bottom:2px}
+.member .ph{box-shadow:none!important}
+.phone{box-shadow:0 0 0 2px #3B3360,0 30px 60px rgba(0,0,0,.35)}
 </style>
 <meta property="og:site_name" content="ShareShelf">
 <meta property="og:image" content="https://shareshelf.ee/img/og.png?v=1">
@@ -523,7 +537,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap">
     <div class="head rv">
       <span class="eyebrow" data-i18n="how.eyebrow">How it works</span>
-      <h2 data-i18n="how.h2">Search to return in four steps</h2>
+      <h2 data-i18n="how.h2">How renting works</h2>
     </div>
     <div class="steps">
       <div class="step rv"><div class="n">01</div><h3 data-i18n="how.s1">Find it nearby</h3><p data-i18n="how.p1">Search by item and see what neighbours have, with price, deposit and distance.</p></div>
@@ -622,7 +636,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap">
     <div class="head rv">
       <span class="eyebrow" data-i18n="trust.eyebrow">Trust and safety</span>
-      <h2 data-i18n="trust.h2">Built around the main worry: damage</h2>
+      <h2 data-i18n="trust.h2">What if something breaks?</h2>
       <p data-i18n="trust.p">That's what people fear most when renting from a stranger. So every rental follows the same clear rules.</p>
     </div>
     <div class="bento">
@@ -648,7 +662,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap wl">
     <div class="rv">
       <span class="eyebrow" data-i18n="sh.eyebrow">Spread the word</span>
-      <h2 data-i18n="sh.h2">Every neighbour makes the shelf bigger.</h2>
+      <h2 data-i18n="sh.h2">Tell your neighbours</h2>
       <p data-i18n="sh.p">ShareShelf works when people nearby join. Send the link to your building chat, your class or your friends.</p>
       <div class="wl-cta">
         <button type="button" class="btn btn-primary btn-sun" data-share><span data-i18n="sh.btn">Share ShareShelf</span> <span class="arr">→</span></button>
@@ -673,7 +687,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap">
     <div class="head rv">
       <span class="eyebrow" data-i18n="pt.eyebrow">Partners</span>
-      <h2 data-i18n="pt.h2">Let's build the pilot together</h2>
+      <h2 data-i18n="pt.h2">For dorms, rental shops and clubs</h2>
       <p data-i18n="pt.p">We're looking for partners in Tallinn. Here's what we can do side by side.</p>
     </div>
     <div class="partners">
@@ -689,7 +703,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap">
     <div class="head rv">
       <span class="eyebrow" data-i18n="team.eyebrow">Team</span>
-      <h2 data-i18n="team.h2">Four students, one shelf</h2>
+      <h2 data-i18n="team.h2">Who we are</h2>
       <p data-i18n="team.p">We study at the Estonian Entrepreneurship University of Applied Sciences and take part in the SFF START programme.</p>
     </div>
     <div class="team">
@@ -705,7 +719,7 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap faq-grid">
     <div class="head rv">
       <span class="eyebrow" data-i18n="faq.eyebrow">FAQ</span>
-      <h2 data-i18n="faq.h2">Good questions</h2>
+      <h2 data-i18n="faq.h2">Questions</h2>
       <p data-i18n="faq.p">Something else on your mind? Tell us in the survey.</p>
     </div>
     <div class="faq-list rv">
@@ -736,7 +750,7 @@ main,footer{transition:opacity .2s ease}
       </div>
     </div>
     <div class="foot-bot">
-      <span data-i18n="foot.loc">© ShareShelf · Tallinn, Estonia · Launching soon</span>
+      <span data-i18n="foot.loc">© ShareShelf · Tallinn, Estonia</span>
       <span><a href="app/" data-i18n="foot.app">App</a> · <a href="#faq" data-i18n="nav.faq">FAQ</a> · <a href="privacy.html" data-i18n="foot.privacy">Privacy notice</a> · <a href="terms.html" data-i18n="foot.terms">Terms</a> · <a href="agreement.html" data-i18n="foot.agreement">Rental agreement</a> · <a href="mailto:hello@shareshelf.ee">hello@shareshelf.ee</a></span>
     </div>
   </div>
@@ -796,7 +810,7 @@ main,footer{transition:opacity .2s ease}
       'calc.drill':'Trell','calc.tent':'Telk','calc.camera':'Kaamera','calc.projector':'Projektor','calc.speaker':'Kõlar',
       'calc.days':'Mitu päeva aastas seda kasutaksid','calc.plus':'Lisaks: pole vaja hoiustada ega hooldada ning asi on 350 m kaugusel, mitte kaubanduskeskuses.',
       'calc.keep':'Jääb sulle taskusse','calc.buy':'Ost','calc.rent':'Rent','calc.note':'Näidishinnad illustreerimiseks.',
-      'how.eyebrow':'Kuidas see töötab','how.h2':'Otsingust tagastuseni nelja sammuga',
+      'how.eyebrow':'Kuidas see töötab','how.h2':'Kuidas rentimine käib',
       'how.s1':'Leia lähedalt','how.p1':'Otsi asja järgi ja vaata, mis naabritel on: hind, tagatisraha ja kaugus.',
       'how.s2':'Broneeri ja maksa','how.p2':'Vali päevad ja maksa rakenduses. Tagatisraha hoitakse kinni, see ei lähe omanikule.',
       'how.s3':'Võta vastu ja kontrolli','how.p3':'Kohtu omanikuga, proovige asi koos läbi ja täitke üleandmise kontrollnimekiri.',
@@ -814,7 +828,7 @@ main,footer{transition:opacity .2s ease}
       'dm.back':'← Tagasi','dm.perday':'päevas','dm.dep':'Tagatis','dm.ver':'Kinnitatud','dm.owner':'Omanik · vastab tunni jooksul','dm.book':'Vali kuupäevad',
       'dm.when':'Millal sul seda vaja on?','dm.month':'Detsember 2026','dm.rent2':'Rent, 2 päeva','dm.fee':'Teenustasu','dm.pay':'Maksad järeletulekupäeval','dm.held':'Tagatis, ainult broneeritakse kaardil','dm.send':'Saada broneerimissoov',
       'dm.rentals':'Rendid','dm.dates':'19.–20. dets · Maarja','dm.rate':'Kuidas oli Maarjalt rentida?','dm.d1':'Avasta','dm.d2':'Rendid','dm.d3':'Lisa asi','dm.d4':'Profiil',
-      'trust.eyebrow':'Usaldus ja turvalisus','trust.h2':'Lahendame peamise mure: kahjustused',
+      'trust.eyebrow':'Usaldus ja turvalisus','trust.h2':'Mis saab, kui midagi läheb katki?',
       'trust.p':'Võõralt rentides muretsevad inimesed kõige rohkem kahjustuste pärast. Seepärast kehtivad igale rendile samad selged reeglid.',
       'trust.h_1':'Kinnitatud inimesed','trust.p_1':'Iga kasutaja kinnitab oma isiku enne esimest renti.',
       'trust.h_2':'Tagatisraha igal rendil','trust.p_2':'See katab väiksemad kahjud ja vabastatakse alles siis, kui omanik on asja tagasi võtnud.',
@@ -823,23 +837,23 @@ main,footer{transition:opacity .2s ease}
       'trust.h_4':'Vastastikused hinnangud','trust.p_4':'Rentijad ja omanikud hindavad teineteist pärast iga renti.',
       'trust.h_5':'Asjad kuni 500 €','trust.p_5':'Alguses on asja väärtusel ülempiir, et risk jääks väikseks.',
       'trust.h_6':'Abi vaidluste korral','trust.p_6':'Kui midagi läheb valesti, aitab meie meeskond mõlemal poolel õiglase lahenduseni jõuda.',
-      'sh.eyebrow':'Jaga sõna','sh.h2':'Iga naaber teeb riiuli suuremaks.','sh.p':'ShareShelf töötab, kui lähedal olevad inimesed liituvad. Saada link oma maja vestlusesse, kursusele või sõpradele.','sh.btn':'Jaga ShareShelfi','sh.copy':'Kopeeri link','sh.copied':'Link kopeeritud','sh.note':'Tahad veel aidata? Vasta meie 3-minutilisele küsitlusele.','sh.survey':'Ava küsitlus','sh.h_1':'Postita oma maja vestlusesse','sh.p_1':'Naabrid on kõige lähemad omanikud ja rentijad.','sh.h_2':'Jaga kursuse või klubiga','sh.p_2':'Tudengid rendivad kõige rohkem ja laenavad harva kasutatavat varustust.','sh.h_3':'Lisa üks asi, mida harva kasutad','sh.p_3':'Trell, telk või kaamera on hea algus.','sh.text':'ShareShelf: rendi igapäevaseid asju naabritelt Tallinnas. Rendi. Kasuta. Tagasta.',
+      'sh.eyebrow':'Jaga sõna','sh.h2':'Räägi naabritele','sh.p':'ShareShelf töötab, kui lähedal olevad inimesed liituvad. Saada link oma maja vestlusesse, kursusele või sõpradele.','sh.btn':'Jaga ShareShelfi','sh.copy':'Kopeeri link','sh.copied':'Link kopeeritud','sh.note':'Tahad veel aidata? Vasta meie 3-minutilisele küsitlusele.','sh.survey':'Ava küsitlus','sh.h_1':'Postita oma maja vestlusesse','sh.p_1':'Naabrid on kõige lähemad omanikud ja rentijad.','sh.h_2':'Jaga kursuse või klubiga','sh.p_2':'Tudengid rendivad kõige rohkem ja laenavad harva kasutatavat varustust.','sh.h_3':'Lisa üks asi, mida harva kasutad','sh.p_3':'Trell, telk või kaamera on hea algus.','sh.text':'ShareShelf: rendi igapäevaseid asju naabritelt Tallinnas. Rendi. Kasuta. Tagasta.',
       'wl.eyebrow':'Varajane ligipääs','wl.h2':'Ole riiulil esimene.',
       'wl.p':'Avame Tallinna linnaosa kaupa. Liitu ootenimekirjaga ja saad kutse kohe, kui sinu piirkond avatakse.',
       'wl.btn':'Liitu ootenimekirjaga','wl.note':'3-minutiline küsitlus, e-post lõpus. '+PRIV+'Privaatsusteade</a>',
       'wl.h_1':'Esimene ligipääs sinu piirkonnas','wl.p_1':'Ootenimekirjas olijad saavad kutse esimesena.',
       'wl.h_2':'Asutajaliikme märk','wl.p_2':'Näitab, et olid meiega algusest peale.',
       'wl.h_3':'Ainult uudised käivitamisest','wl.p_3':'Pilooti uudised ja käivitamise kuupäev. Ilma rämpspostita.',
-      'pt.eyebrow':'Partnerid','pt.h2':'Ehitame piloodi koos','pt.p':'Otsime partnereid Tallinnas. Vaata, mida saame koos teha.',
+      'pt.eyebrow':'Partnerid','pt.h2':'Ühiselamutele, laenutustele ja klubidele','pt.p':'Otsime partnereid Tallinnas. Vaata, mida saame koos teha.',
       'pt.together':'Koos','pt.get':'Sina saad',
       'pt.t1':'Haridus','pt.h_1':'Ülikoolid ja ühiselamud','pt.w_1':'Ühine riiul ülikoolilinnakus, kust tudengid saavad vajaliku päevaks rentida.','pt.g_1':'Tudengid säästavad raha ja ühiselamutubadesse koguneb vähem asju.',
       'pt.t2':'Äri','pt.h_2':'Rendipoed ja remonditöökojad','pt.w_2':'Asjade kontroll, parandus pärast kahjustusi ja varustus, mida ShareShelfis veel pole.','pt.g_2':'Uued kliendid meie kasutajate seast ja tasulised remonditööd.',
       'pt.t3':'Kogukond','pt.h_3':'Klubid ja kogukonnad','pt.w_3':'Spordi-, matka- ja fotoklubid jagavad liikmete vahel varustust.','pt.g_3':'Lihtne viis klubi varustust tagatisraha ja selgete reeglitega välja laenata.',
       'pt.btn':'Kirjuta meile',
-      'team.eyebrow':'Meeskond','team.h2':'Neli tudengit, üks riiul',
+      'team.eyebrow':'Meeskond','team.h2':'Kes me oleme',
       'team.p':'Õpime Eesti Ettevõtluskõrgkoolis Mainor ja osaleme SFF START programmis.',
       'team.r1':'Tooteomanik, backend','team.r2':'UX/UI disain','team.r3':'Frontend-arendus','team.r4':'Turundus, kasutajauuringud',
-      'faq.eyebrow':'KKK','faq.h2':'Head küsimused','faq.p':'Midagi muud mõttes? Kirjuta meile küsitluses.',
+      'faq.eyebrow':'KKK','faq.h2':'Küsimused','faq.p':'Midagi muud mõttes? Kirjuta meile küsitluses.',
       'faq.q1':'Kui palju see maksab?','faq.a1':'Päevahinna määrab omanik. ShareShelf lisab igale rendile väikese teenustasu. Liitumine ja asjade lisamine on tasuta.',
       'faq.q2':'Mis saab, kui asi saab kahjustada?','faq.a2':'Mõlemad pooled kontrollivad asja üleandmisel ja tagastamisel. Väiksemad kahjud kaetakse tagatisrahast. Suuremate juhtumite korral aitab meie meeskond pooltel õiglases lahenduses kokku leppida.',
       'faq.q3':'Kuidas tagatisraha toimib?','faq.a3':'Tagatisraha hoitakse broneerimisel kinni ja vabastatakse, kui omanik on kinnitanud, et asi tuli tagasi heas korras.',
@@ -849,7 +863,7 @@ main,footer{transition:opacity .2s ease}
       'faq.q7':'Millal ja kus ShareShelf käivitub?','faq.a7':'Pilootprojekt käib juba Tallinnas. Ava rakendus, lisa ese või küsi seda, mida vajad.',
       'faq.q8':'Kas rakendus on olemas?','faq.a8':'Jah. Ava telefonis <a href="app/">shareshelf.ee/app</a>. See töötab brauseris, nii et midagi pole vaja installida, ja selle saab lisada avakuvale.',
       'foot.h2':'Rendi. Kasuta.<br><em>Tagasta.</em>','foot.survey':'Aita ShareShelfi kujundada, vasta 3-minutilisele küsitlusele:',
-      'foot.loc':'© ShareShelf · Tallinn, Eesti · Varsti tulekul','foot.privacy':'Privaatsusteade','foot.terms':'Tingimused','foot.agreement':'Rendileping'
+      'foot.loc':'© ShareShelf · Tallinn, Eesti','foot.privacy':'Privaatsusteade','foot.terms':'Tingimused','foot.agreement':'Rendileping'
     },
     ru: {
       'nav.how':'Как это работает','nav.proto':'Демо','nav.trust':'Доверие','nav.partners':'Партнёрам','nav.team':'Команда','nav.faq':'Вопросы','nav.cta':'Открыть приложение','hero.app':'Попробовать приложение','foot.app':'Приложение',
@@ -869,7 +883,7 @@ main,footer{transition:opacity .2s ease}
       'calc.drill':'Дрель','calc.tent':'Палатка','calc.camera':'Камера','calc.projector':'Проектор','calc.speaker':'Колонка',
       'calc.days':'Сколько дней в году она тебе нужна','calc.plus':'Плюс: не нужно хранить и обслуживать, и она в 350 м от тебя, а не в торговом центре.',
       'calc.keep':'Остаётся у тебя в кармане','calc.buy':'Купить','calc.rent':'Аренда','calc.note':'Примерные цены для иллюстрации.',
-      'how.eyebrow':'Как это работает','how.h2':'От поиска до возврата за четыре шага',
+      'how.eyebrow':'Как это работает','how.h2':'Как проходит аренда',
       'how.s1':'Найди рядом','how.p1':'Ищи по названию и смотри, что есть у соседей: цена, залог и расстояние.',
       'how.s2':'Забронируй и оплати','how.p2':'Выбери дни и оплати в приложении. Залог удерживается и не уходит владельцу.',
       'how.s3':'Забери и проверь','how.p3':'Встреться с владельцем, проверьте вещь вместе и отметьте чек-лист передачи.',
@@ -887,7 +901,7 @@ main,footer{transition:opacity .2s ease}
       'dm.back':'← Назад','dm.perday':'в день','dm.dep':'Залог','dm.ver':'Проверен','dm.owner':'Владелец · отвечает в течение часа','dm.book':'Выбрать даты',
       'dm.when':'Когда тебе это нужно?','dm.month':'Декабрь 2026','dm.rent2':'Аренда, 2 дня','dm.fee':'Сервисный сбор','dm.pay':'Оплата в день получения','dm.held':'Залог, только блокируется на карте','dm.send':'Отправить запрос',
       'dm.rentals':'Аренды','dm.dates':'19–20 дек · Maarja','dm.rate':'Как прошла аренда у Maarja?','dm.d1':'Каталог','dm.d2':'Аренды','dm.d3':'Сдать вещь','dm.d4':'Профиль',
-      'trust.eyebrow':'Доверие и безопасность','trust.h2':'Решаем главный страх: поломки',
+      'trust.eyebrow':'Доверие и безопасность','trust.h2':'А если вещь сломают?',
       'trust.p':'Больше всего при аренде у незнакомца люди боятся повреждений. Поэтому у каждой аренды одни и те же понятные правила.',
       'trust.h_1':'Проверенные люди','trust.p_1':'Каждый пользователь подтверждает личность перед первой арендой.',
       'trust.h_2':'Залог при каждой аренде','trust.p_2':'Он покрывает мелкие повреждения и возвращается только после того, как владелец принял вещь обратно.',
@@ -896,23 +910,23 @@ main,footer{transition:opacity .2s ease}
       'trust.h_4':'Взаимные оценки','trust.p_4':'Арендаторы и владельцы оценивают друг друга после каждой аренды.',
       'trust.h_5':'Вещи до 500 €','trust.p_5':'На старте стоимость вещи ограничена, чтобы риск был небольшим.',
       'trust.h_6':'Помощь в спорах','trust.p_6':'Если что-то пошло не так, наша команда поможет обеим сторонам прийти к честному решению.',
-      'sh.eyebrow':'Расскажите друзьям','sh.h2':'Каждый сосед делает полку больше.','sh.p':'ShareShelf работает, когда присоединяются люди рядом. Отправь ссылку в чат дома, группе или друзьям.','sh.btn':'Поделиться ShareShelf','sh.copy':'Скопировать ссылку','sh.copied':'Ссылка скопирована','sh.note':'Хочешь помочь ещё? Пройди наш опрос на 3 минуты.','sh.survey':'Открыть опрос','sh.h_1':'Отправь в чат своего дома','sh.p_1':'Соседи — самые близкие владельцы и арендаторы.','sh.h_2':'Поделись с группой или клубом','sh.p_2':'Студенты чаще всего арендуют и сдают то, чем редко пользуются.','sh.h_3':'Сдай одну вещь, которой редко пользуешься','sh.p_3':'Дрель, палатка или камера — хорошее начало.','sh.text':'ShareShelf: бери вещи в аренду у соседей в Таллинне. Арендуй. Пользуйся. Верни.',
+      'sh.eyebrow':'Расскажите друзьям','sh.h2':'Расскажи соседям','sh.p':'ShareShelf работает, когда присоединяются люди рядом. Отправь ссылку в чат дома, группе или друзьям.','sh.btn':'Поделиться ShareShelf','sh.copy':'Скопировать ссылку','sh.copied':'Ссылка скопирована','sh.note':'Хочешь помочь ещё? Пройди наш опрос на 3 минуты.','sh.survey':'Открыть опрос','sh.h_1':'Отправь в чат своего дома','sh.p_1':'Соседи — самые близкие владельцы и арендаторы.','sh.h_2':'Поделись с группой или клубом','sh.p_2':'Студенты чаще всего арендуют и сдают то, чем редко пользуются.','sh.h_3':'Сдай одну вещь, которой редко пользуешься','sh.p_3':'Дрель, палатка или камера — хорошее начало.','sh.text':'ShareShelf: бери вещи в аренду у соседей в Таллинне. Арендуй. Пользуйся. Верни.',
       'wl.eyebrow':'Ранний доступ','wl.h2':'Будь первым на полке.',
       'wl.p':'Мы открываем Таллинн район за районом. Запишись в лист ожидания, и мы пригласим тебя, как только откроется твой район.',
       'wl.btn':'Записаться в лист ожидания','wl.note':'Опрос на 3 минуты, почта в конце. '+PRIV+'Политика конфиденциальности</a>',
       'wl.h_1':'Первый доступ в твоём районе','wl.p_1':'Участники листа ожидания получают приглашение первыми.',
       'wl.h_2':'Значок основателя','wl.p_2':'Показывает, что ты с нами с самого начала.',
       'wl.h_3':'Только новости запуска','wl.p_3':'Новости пилота и дата запуска. Без спама.',
-      'pt.eyebrow':'Партнёрам','pt.h2':'Давайте запустим пилот вместе','pt.p':'Мы ищем партнёров в Таллинне. Вот что мы можем сделать вместе.',
+      'pt.eyebrow':'Партнёрам','pt.h2':'Для общежитий, прокатов и клубов','pt.p':'Мы ищем партнёров в Таллинне. Вот что мы можем сделать вместе.',
       'pt.together':'Вместе','pt.get':'Вы получаете',
       'pt.t1':'Образование','pt.h_1':'Университеты и общежития','pt.w_1':'Общая полка в кампусе, где студенты берут нужные вещи на день.','pt.g_1':'Студенты экономят, а в комнатах общежития становится меньше лишних вещей.',
       'pt.t2':'Бизнес','pt.h_2':'Пункты проката и мастерские','pt.w_2':'Проверка вещей, ремонт после повреждений и снаряжение, которого ещё нет на ShareShelf.','pt.g_2':'Новые клиенты из наших пользователей и платные заказы на ремонт.',
       'pt.t3':'Сообщества','pt.h_3':'Клубы и сообщества','pt.w_3':'Спортивные, туристические и фотоклубы делятся снаряжением между участниками.','pt.g_3':'Простой способ давать снаряжение клуба с залогом и понятными правилами.',
       'pt.btn':'Написать нам',
-      'team.eyebrow':'Команда','team.h2':'Четыре студента, одна полка',
+      'team.eyebrow':'Команда','team.h2':'Кто мы',
       'team.p':'Мы учимся в Эстонском предпринимательском университете прикладных наук (EUAS) и участвуем в программе SFF START.',
       'team.r1':'Владелец продукта, бэкенд','team.r2':'UX/UI-дизайн','team.r3':'Фронтенд-разработка','team.r4':'Маркетинг, исследования пользователей',
-      'faq.eyebrow':'Вопросы','faq.h2':'Хорошие вопросы','faq.p':'Есть другой вопрос? Напиши нам в опросе.',
+      'faq.eyebrow':'Вопросы','faq.h2':'Вопросы','faq.p':'Есть другой вопрос? Напиши нам в опросе.',
       'faq.q1':'Сколько это стоит?','faq.a1':'Цену за день устанавливает владелец. ShareShelf добавляет к каждой аренде небольшую комиссию. Регистрация и размещение вещей бесплатны.',
       'faq.q2':'Что если вещь повредят?','faq.a2':'Обе стороны проверяют вещь при передаче и возврате. Мелкие повреждения покрываются залогом. В более серьёзных случаях наша команда помогает сторонам договориться о честном решении.',
       'faq.q3':'Как работает залог?','faq.a3':'Залог удерживается при бронировании и возвращается, когда владелец подтвердит, что вещь вернулась в порядке.',
@@ -922,7 +936,7 @@ main,footer{transition:opacity .2s ease}
       'faq.q7':'Когда и где запускается ShareShelf?','faq.a7':'Пилот уже работает в Таллинне. Открой приложение, сдай вещь или попроси ту, что нужна.',
       'faq.q8':'Есть ли приложение?','faq.a8':'Да. Откройте на телефоне <a href="app/">shareshelf.ee/app</a>. Оно работает в браузере, ничего устанавливать не нужно, и его можно добавить на главный экран.',
       'foot.h2':'Арендуй. Пользуйся.<br><em>Верни.</em>','foot.survey':'Помоги сделать ShareShelf лучше — пройди опрос на 3 минуты:',
-      'foot.loc':'© ShareShelf · Таллинн, Эстония · Скоро запуск','foot.privacy':'Конфиденциальность','foot.terms':'Условия','foot.agreement':'Договор аренды'
+      'foot.loc':'© ShareShelf · Таллинн, Эстония','foot.privacy':'Конфиденциальность','foot.terms':'Условия','foot.agreement':'Договор аренды'
     }
   };
   const WORDS = {
