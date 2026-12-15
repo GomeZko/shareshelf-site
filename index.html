@@ -198,10 +198,7 @@ input[type=range]{width:100%;accent-color:var(--pine);height:28px}
 .screens button span{color:#C9C3DE;font-size:15px}
 .screens button[aria-selected="true"]{background:#241B4D;border-color:var(--sun)}
 .screens button[aria-selected="true"] .k{background:var(--sun);color:#160F33}
-.screens button .prog{position:absolute;left:0;bottom:0;height:3px;background:var(--sun);width:0}
-.screens button[aria-selected="true"] .prog{animation:prog 4.5s linear forwards}
-.paused .screens button .prog{animation-play-state:paused}
-@keyframes prog{to{width:100%}}
+.screens button .prog{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--sun);transform:scaleX(0);transform-origin:0 50%;will-change:transform}
 .screens button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .phone{position:relative;width:100%;max-width:340px;margin-inline:auto;aspect-ratio:9/19.2;border-radius:46px;background:#160F33;border:10px solid #160F33;box-shadow:0 0 0 2px #3B3360,18px 18px 0 var(--sun);overflow:hidden}
 .proto .btn-ghost{color:#FFFFFF;border-color:#FFFFFF;margin-top:22px;align-self:flex-start}
@@ -293,9 +290,12 @@ input[type=range]{width:100%;accent-color:var(--pine);height:28px}
 .dm-dock .nw svg{background:#5B2EFF;stroke:#fff;border-radius:8px;padding:4px;stroke-width:2.6}
 .dm-toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,12px);background:#160F33;color:#fff;border-radius:12px;padding:9px 16px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s,transform .3s;z-index:8}
 .dm-toast.on{opacity:1;transform:translate(-50%,0)}
-.dm-cur{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(22,15,51,.2);border:2px solid rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(22,15,51,.3);opacity:0;transform:translate(250px,560px);transition:transform .7s cubic-bezier(.45,0,.2,1),opacity .3s;z-index:9;pointer-events:none}
-.dm-cur.tap{animation:dmtap .32s}
-@keyframes dmtap{50%{scale:.72;background:rgba(91,46,255,.4)}}
+.dm-cur{position:absolute;left:0;top:0;width:22px;height:28px;opacity:0;transform:translate(250px,560px);transition:transform .95s cubic-bezier(.65,0,.35,1),opacity .4s;z-index:9;pointer-events:none;will-change:transform}
+.dm-cur svg{display:block;width:22px;height:28px;transform-origin:3px 3px;filter:drop-shadow(0 2px 3px rgba(22,15,51,.35));transition:transform .15s ease-out}
+.dm-cur.down svg{transform:scale(.82)}
+.dm-cur::before{content:"";position:absolute;left:-14px;top:-14px;width:34px;height:34px;border-radius:50%;background:rgba(91,46,255,.28);transform:scale(0);opacity:0}
+.dm-cur.ring::before{animation:dmring .5s ease-out}
+@keyframes dmring{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.15);opacity:0}}
 
 /* trust bento */
 .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
@@ -612,7 +612,7 @@ main,footer{transition:opacity .2s ease}
           <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><em data-i18n="dm.d4">Profile</em></span>
         </div>
         <div class="dm-toast" id="dmToast"></div>
-        <div class="dm-cur" id="dmCur"></div>
+        <div class="dm-cur" id="dmCur"><svg viewBox="0 0 22 28"><path d="M3 2.5v19.2l5-4.6 3.4 7.7 3.6-1.6-3.4-7.6 6.9-.3z" fill="#160F33" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div>
       </div>
     </div>
   </div>
@@ -1038,10 +1038,26 @@ main,footer{transition:opacity .2s ease}
   if ('ResizeObserver' in window) new ResizeObserver(fit).observe(phone);
   fit();
 
-  const DUR = [8500, 8000, 6500, 9000];
-  let run = 0, si = 0, seen = false;
+  const DUR = [8500, 8000, 7500, 9000];
+  let run = 0, si = 0, seen = false, paused = true, started = false;
   const fast = reduce;
-  const sleep = (ms, r) => new Promise((ok, no) => setTimeout(() => (r === run ? ok() : no(0)), fast ? 0 : ms));
+  /* Own clock: it only runs while the demo is on screen, so scrolling away pauses
+     everything (steps and progress bar) and coming back continues from the same spot. */
+  let vnow = 0, last = null, t0 = 0, bar = null, waiters = [];
+  function tick(t) {
+    if (last !== null && !paused) vnow += Math.min(t - last, 64);
+    last = t;
+    waiters = waiters.filter(w => {
+      if (w.r !== run) { w.no(0); return false; }
+      if (vnow >= w.at) { w.ok(); return false; }
+      return true;
+    });
+    if (bar) bar.style.transform = `scaleX(${Math.min(1, (vnow - t0) / DUR[si]).toFixed(4)})`;
+    requestAnimationFrame(tick);
+  }
+  if (!fast) requestAnimationFrame(tick);
+  const sleep = (ms, r) => fast ? (r === run ? Promise.resolve() : Promise.reject(0))
+    : new Promise((ok, no) => waiters.push({ at: vnow + ms, r, ok, no }));
   function pos(el) {
     const a = el.getBoundingClientRect(), b = stage.getBoundingClientRect(), s = b.width / 320;
     return [(a.left - b.left + a.width / 2) / s, (a.top - b.top + a.height / 2) / s];
@@ -1050,10 +1066,12 @@ main,footer{transition:opacity .2s ease}
     if (fast) return;
     const [x, y] = pos(el);
     finger.style.opacity = 1;
-    finger.style.transform = `translate(${x}px,${y}px)`;
-    await sleep(800, r);
-    finger.classList.remove('tap'); void finger.offsetWidth; finger.classList.add('tap');
-    await sleep(220, r);
+    finger.style.transform = `translate(${x - 3}px,${y - 3}px)`;
+    await sleep(1050, r);
+    finger.classList.add('down');
+    finger.classList.remove('ring'); void finger.offsetWidth; finger.classList.add('ring');
+    try { await sleep(170, r); } finally { finger.classList.remove('down'); }
+    await sleep(120, r);
   }
   function screen(i) {
     const prev = scr.find(s => s.classList.contains('on'));
@@ -1134,28 +1152,27 @@ main,footer{transition:opacity .2s ease}
 
   async function play(i) {
     const r = ++run;
+    started = true;
     for (;;) {
       si = i;
-      tabs.forEach((t, k) => t.setAttribute('aria-selected', k === i));
-      const p = tabs[i].querySelector('.prog');
-      p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; p.style.animationDuration = DUR[i] + 'ms';
-      const t0 = performance.now();
+      tabs.forEach((t, k) => { t.setAttribute('aria-selected', k === i); t.querySelector('.prog').style.transform = 'scaleX(0)'; });
+      bar = fast ? null : tabs[i].querySelector('.prog');
+      t0 = vnow;
       try {
         await SCENES[i](r);
         if (fast) return;
-        await sleep(Math.max(300, DUR[i] - (performance.now() - t0)), r);
+        await sleep(Math.max(300, DUR[i] - (vnow - t0)), r);
       } catch (e) { return; }
       i = (i + 1) % SCENES.length;
     }
   }
-  function stop() { run++; finger.style.opacity = 0; proto.classList.add('paused'); }
-  function go(i) { proto.classList.remove('paused'); play(i); }
-  tabs.forEach((t, i) => t.onclick = () => { seen = true; go(i); });
+  const resume = () => { paused = !(seen && !document.hidden); if (!paused && !started) play(si); };
+  tabs.forEach((t, i) => t.onclick = () => { seen = true; paused = document.hidden; play(i); });
   if ('IntersectionObserver' in window && !fast) {
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; seen ? go(si) : stop(); }, { threshold: .35 }).observe(phone);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (seen) go(si); });
-  } else play(0);
-  window.addEventListener('ss-lang', () => { $('dmLang').textContent = lang.toUpperCase(); if (seen || fast) go(si); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; resume(); }, { threshold: .25 }).observe(phone);
+    document.addEventListener('visibilitychange', resume);
+  } else { seen = true; paused = false; play(0); }
+  window.addEventListener('ss-lang', () => { $('dmLang').textContent = lang.toUpperCase(); if (started) play(si); });
 
   /* ---------- start language: saved, else browser, else English ---------- */
   let start = store('ss-lang');
