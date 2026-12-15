@@ -204,11 +204,98 @@ input[type=range]{width:100%;accent-color:var(--pine);height:28px}
 @keyframes prog{to{width:100%}}
 .screens button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .phone{position:relative;width:100%;max-width:340px;margin-inline:auto;aspect-ratio:9/19.2;border-radius:46px;background:#160F33;border:10px solid #160F33;box-shadow:0 0 0 2px #3B3360,18px 18px 0 var(--sun);overflow:hidden}
-.phone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;opacity:0;transform:scale(1.04);transition:opacity .6s,transform .8s}
-.phone img.on{opacity:1;transform:none}
 .proto .btn-ghost{color:#FFFFFF;border-color:#FFFFFF;margin-top:22px;align-self:flex-start}
 .proto .btn-ghost:hover{background:#241B4D}
 @media (max-width:860px){.proto-grid{grid-template-columns:1fr}.phone{max-width:300px}}
+/* live app demo: a light copy of the real app, played inside the phone */
+.phone{background:#F1EDFF}
+.stage{position:absolute;left:0;top:0;width:320px;height:705px;transform-origin:0 0;overflow:hidden;background:#F1EDFF;color:#160F33;font:14px/1.4 var(--body);letter-spacing:-.005em;-webkit-font-smoothing:antialiased;user-select:none}
+.stage small{font-size:11.5px;color:#625C80}
+.dm-sb{height:34px;display:flex;justify-content:space-between;align-items:center;padding:6px 26px 0;font:700 13px var(--body)}
+.dm-sig{display:flex;align-items:flex-end;gap:2px}
+.dm-sig i{width:3px;background:#160F33;border-radius:1px}.dm-sig i:nth-child(1){height:5px}.dm-sig i:nth-child(2){height:7px}.dm-sig i:nth-child(3){height:9px}
+.dm-sig b{width:20px;height:10px;border:1.5px solid #160F33;border-radius:3px;margin-left:5px;background:linear-gradient(90deg,#160F33 70%,transparent 70%) content-box;padding:1px}
+.dm-top{display:flex;justify-content:space-between;align-items:center;padding:8px 16px 10px;border-bottom:1px solid #DCD4F5}
+.dm-logo{display:flex;align-items:center;gap:7px;font:700 16px var(--display);letter-spacing:-.02em}
+.dm-mark{width:24px;height:24px;border-radius:7px;background:#5B2EFF;border:1.5px solid #160F33;display:grid;place-items:center}
+.dm-mark i{display:block;width:11px;height:2.5px;background:#FFD23F;box-shadow:0 -4px 0 #FFD23F,0 4px 0 #FFD23F}
+.dm-pill{font:700 10px var(--body);letter-spacing:.5px;border:1px solid #DCD4F5;background:#fff;border-radius:999px;padding:3px 9px}
+.dm-scr{position:absolute;left:0;right:0;top:84px;bottom:0;padding:14px 16px 96px;display:flex;flex-direction:column;gap:11px;opacity:0;transform:translateX(28px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.dm-scr.on{opacity:1;transform:none}
+.dm-scr.out{transform:translateX(-28px)}
+.dm-h{font:700 20px/1.15 var(--display);letter-spacing:-.02em}
+.dm-search{height:44px;display:flex;align-items:center;padding-left:38px;border:1px solid #DCD4F5;border-radius:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23625C80' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") no-repeat 13px 50%/17px;box-shadow:0 1px 2px rgba(22,15,51,.06),0 4px 14px rgba(22,15,51,.05);transition:border-color .2s,box-shadow .2s;white-space:nowrap;overflow:hidden}
+.dm-ph{color:#625C80}
+.dm-caret{display:none;width:1.5px;height:18px;background:#5B2EFF;margin-left:1px;animation:dmblink 1s steps(1) infinite}
+.dm-search.focus{border-color:#5B2EFF;box-shadow:0 0 0 3px #E4DCFF}
+.dm-search.focus .dm-caret{display:inline-block}
+@keyframes dmblink{50%{opacity:0}}
+.dm-chips{display:flex;gap:6px}
+.dm-chip{border:1px solid #DCD4F5;background:#fff;border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;white-space:nowrap;transition:background .2s}
+.dm-chip.on{background:#FFD23F;border:1.5px solid #160F33;padding:5.5px 11.5px}
+.dm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dm-card{background:#fff;border:1px solid #DCD4F5;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(22,15,51,.06),0 4px 14px rgba(22,15,51,.05);transition:opacity .4s,transform .4s}
+.dm-card.dim{opacity:.2;transform:scale(.95)}
+.dm-card .ph{height:96px;background:#E4DCFF center/cover}
+.dm-emoji{display:grid;place-items:center;font-size:40px;background:#FFF1C7!important}
+.dm-card .b{padding:8px 10px 10px;display:flex;flex-direction:column;gap:1px}
+.dm-card b{font-weight:600;font-size:13px;line-height:1.25}
+.dm-card .m{font-size:11px;color:#625C80}
+.dm-card .p{font:700 15px var(--display);color:#5B2EFF;margin-top:3px}
+.dm-km{transition:color .3s}
+.near .dm-km{color:#160F33;font-weight:700}
+.dm-back{align-self:flex-start;border:1px solid #DCD4F5;background:#fff;border-radius:999px;padding:4px 12px;font-weight:600;font-size:12px}
+.dm-photo{height:168px;flex:none;border-radius:16px;border:1px solid #DCD4F5;background:url(img/tent.jpg) center/cover}
+.dm-title{font:700 21px/1.15 var(--display);letter-spacing:-.02em}
+.dm-note{font-size:12px;color:#625C80;margin-top:-6px}
+.dm-note u{color:#5B2EFF;text-decoration:none;font-weight:700}
+.dm-price{font:700 22px var(--display);color:#5B2EFF}
+.dm-price small{font:500 13px var(--body)}
+.dm-facts{display:flex;gap:6px;flex-wrap:wrap}
+.dm-fact{border:1px solid #DCD4F5;background:#fff;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600}
+.dm-owner{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #DCD4F5;border-radius:14px;padding:9px 12px;line-height:1.3}
+.dm-av{flex:none;width:34px;height:34px;border-radius:50%;background:#2ED3A0;border:1.5px solid #160F33;display:grid;place-items:center;font:700 14px var(--display)}
+.dm-ver{font-size:10.5px;font-weight:700;color:#0E7A57;background:#DDF8EE;border-radius:999px;padding:1px 7px;margin-left:6px}
+.dm-btn{position:absolute;left:16px;right:16px;bottom:86px;height:46px;border-radius:13px;background:#5B2EFF;color:#fff;border:1.5px solid #160F33;box-shadow:0 3px 0 #160F33;display:grid;place-items:center;font-weight:700;font-size:15px;transition:transform .1s,box-shadow .1s}
+.dm-btn.press{transform:translateY(3px);box-shadow:0 0 0 #160F33}
+.dm-cal{background:#fff;border:1px solid #DCD4F5;border-radius:14px;padding:10px 10px 8px}
+.dm-cal .mh{display:flex;justify-content:space-between;font-weight:700;margin:0 4px 4px}
+.dm-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}
+.dm-days span{height:29px;display:grid;place-items:center;border-radius:8px;transition:background .2s,color .2s}
+.dm-days .wd{height:20px;color:#625C80;font-size:10px;font-weight:600}
+.dm-days .past{color:#BDB6D8}
+.dm-days .sel{background:#5B2EFF;color:#fff;font-weight:700}
+.dm-total{background:#fff;border:1px solid #DCD4F5;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;opacity:.3;transition:opacity .35s}
+.dm-total.on{opacity:1}
+.dm-total div{display:flex;justify-content:space-between;gap:8px}
+.dm-total .sum{font-weight:700;border-top:1px solid #DCD4F5;padding-top:5px;margin-top:2px}
+.dm-held{color:#625C80}
+.dm-bk{background:#fff;border:1px solid #DCD4F5;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 1px 2px rgba(22,15,51,.06),0 4px 14px rgba(22,15,51,.05)}
+.dm-bk .hd{display:flex;gap:10px;align-items:center;line-height:1.3}
+.dm-bk .th{flex:none;width:46px;height:46px;border-radius:10px;background:url(img/tent.jpg) center/cover}
+.dm-st{align-self:flex-start;font-size:11px;font-weight:700;border-radius:999px;padding:2px 10px;background:#FFF1C7;transition:background .3s}
+.dm-st.ok{background:#DDF8EE}
+.dm-track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.dm-track i{height:7px;border-radius:99px;background:#E8E2FF;transition:background .4s}
+.dm-track i.on{background:#5B2EFF}
+.dm-info{font-size:12.5px;color:#625C80;min-height:18px}
+.dm-rate{background:#fff;border:1px solid #DCD4F5;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:4px;opacity:0;transform:translateY(10px);transition:opacity .35s,transform .35s}
+.dm-rate.on{opacity:1;transform:none}
+.dm-stars{display:flex;gap:6px}
+.dm-stars span{font-size:28px;line-height:1;color:#DCD4F5;transition:color .2s,transform .2s}
+.dm-stars span.on{color:#FFB800;transform:scale(1.12)}
+.dm-dock{position:absolute;left:10px;right:10px;bottom:12px;height:62px;display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px;background:rgba(255,255,255,.95);border:1px solid #DCD4F5;border-radius:20px;box-shadow:0 10px 30px rgba(22,15,51,.14)}
+.dm-dock span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:15px;color:#625C80;transition:background .3s,color .3s}
+.dm-dock em{font-style:normal;font-size:10px;font-weight:600;white-space:nowrap}
+.dm-dock svg{width:24px;height:24px;padding:2px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dm-dock .on{background:#E4DCFF;color:#160F33}
+.dm-dock .on svg{stroke:#5B2EFF}
+.dm-dock .nw svg{background:#5B2EFF;stroke:#fff;border-radius:8px;padding:4px;stroke-width:2.6}
+.dm-toast{position:absolute;left:50%;bottom:150px;transform:translate(-50%,12px);background:#160F33;color:#fff;border-radius:12px;padding:9px 16px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s,transform .3s;z-index:8}
+.dm-toast.on{opacity:1;transform:translate(-50%,0)}
+.dm-cur{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(22,15,51,.2);border:2px solid rgba(255,255,255,.95);box-shadow:0 2px 10px rgba(22,15,51,.3);opacity:0;transform:translate(250px,560px);transition:transform .7s cubic-bezier(.45,0,.2,1),opacity .3s;z-index:9;pointer-events:none}
+.dm-cur.tap{animation:dmtap .32s}
+@keyframes dmtap{50%{scale:.72;background:rgba(91,46,255,.4)}}
 
 /* trust bento */
 .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
@@ -330,7 +417,7 @@ main,footer{transition:opacity .2s ease}
   <nav class="wrap nav" aria-label="Main">
     <a class="logo" href="#top"><i><b></b><b></b><b></b></i>ShareShelf</a>
     <div class="nav-links">
-      <a href="#how" data-i18n="nav.how">How it works</a><a href="#proto" data-i18n="nav.proto">Prototype</a><a href="#trust" data-i18n="nav.trust">Trust</a><a href="#partners" data-i18n="nav.partners">Partners</a><a href="#team" data-i18n="nav.team">Team</a><a href="#faq" data-i18n="nav.faq">FAQ</a>
+      <a href="#how" data-i18n="nav.how">How it works</a><a href="#proto" data-i18n="nav.proto">Demo</a><a href="#trust" data-i18n="nav.trust">Trust</a><a href="#partners" data-i18n="nav.partners">Partners</a><a href="#team" data-i18n="nav.team">Team</a><a href="#faq" data-i18n="nav.faq">FAQ</a>
     </div>
     <div class="nav-right">
       <div class="lang" role="group" aria-label="Language">
@@ -455,23 +542,78 @@ main,footer{transition:opacity .2s ease}
   <div class="wrap proto-grid">
     <div>
       <div class="head rv" style="margin-bottom:28px">
-        <span class="eyebrow" data-i18n="proto.eyebrow">Prototype</span>
-        <h2 data-i18n="proto.h2">Tap through it yourself</h2>
-        <p data-i18n="proto.p">The clickable prototype shows the whole flow. Pick a screen or let it play.</p>
+        <span class="eyebrow" data-i18n="proto.eyebrow">The real app</span>
+        <h2 data-i18n="proto.h2">Watch it work</h2>
+        <p data-i18n="proto.p">This is ShareShelf as it runs today, from search to return. Pick a step or let it play.</p>
       </div>
-      <div class="screens" id="screens" role="tablist" aria-label="Prototype screens">
-        <button role="tab" aria-selected="true"><span class="k">1</span><b data-i18n="proto.t1">Search nearby</b><span data-i18n="proto.d1">Categories, filters and items around you</span><i class="prog"></i></button>
-        <button role="tab" aria-selected="false"><span class="k">2</span><b data-i18n="proto.t2">Check the item</b><span data-i18n="proto.d2">Price per day, deposit and a verified owner</span><i class="prog"></i></button>
-        <button role="tab" aria-selected="false"><span class="k">3</span><b data-i18n="proto.t3">Book the days</b><span data-i18n="proto.d3">Pick dates and see the total before paying</span><i class="prog"></i></button>
-        <button role="tab" aria-selected="false"><span class="k">4</span><b data-i18n="proto.t4">List your own</b><span data-i18n="proto.d4">AI suggests a title, category and fair price</span><i class="prog"></i></button>
+      <div class="screens" id="screens" role="tablist" aria-label="App demo steps">
+        <button role="tab" aria-selected="true"><span class="k">1</span><b data-i18n="proto.t1">Find it nearby</b><span data-i18n="proto.d1">Search in any language, nearest items first</span><i class="prog"></i></button>
+        <button role="tab" aria-selected="false"><span class="k">2</span><b data-i18n="proto.t2">Check the item</b><span data-i18n="proto.d2">Price, deposit, verified owner, automatic translation</span><i class="prog"></i></button>
+        <button role="tab" aria-selected="false"><span class="k">3</span><b data-i18n="proto.t3">Book the days</b><span data-i18n="proto.d3">Pick dates and see the total before you send</span><i class="prog"></i></button>
+        <button role="tab" aria-selected="false"><span class="k">4</span><b data-i18n="proto.t4">Follow every step</b><span data-i18n="proto.d4">From request to return, then rate each other</span><i class="prog"></i></button>
       </div>
-      <a class="btn btn-ghost" href="https://gomezko.github.io/shareshelf-prototype/" target="_blank" rel="noopener"><span data-i18n="proto.btn">Open the prototype</span> <span class="arr">↗</span></a>
+      <a class="btn btn-ghost" href="app/"><span data-i18n="proto.btn">Open the app</span> <span class="arr">→</span></a>
     </div>
-    <div class="phone rv" id="phone">
-      <img class="on" src="img/screen-home.png" alt="Home screen with search, categories and nearby items">
-      <img src="img/screen-item.png" alt="Item screen with price per day and a verified lender">
-      <img src="img/screen-booking.png" alt="Booking screen with calendar and price summary">
-      <img src="img/screen-listing.png" alt="Listing screen where AI suggests a title and category">
+    <div class="phone rv" id="phone" role="img" aria-label="Animated demo of the ShareShelf app: search, item page, booking and rental steps">
+      <div class="stage" id="stage" aria-hidden="true">
+        <div class="dm-sb"><span>9:41</span><span class="dm-sig"><i></i><i></i><i></i><b></b></span></div>
+        <div class="dm-top"><span class="dm-logo"><span class="dm-mark"><i></i></span>ShareShelf</span><span class="dm-pill" id="dmLang">EN</span></div>
+
+        <div class="dm-scr on" id="dm0">
+          <div class="dm-search" id="dmSearch"><span class="dm-ph" id="dmPh" data-i18n="dm.ph">Search tents, drills, cameras…</span><span id="dmQ"></span><i class="dm-caret"></i></div>
+          <div class="dm-chips"><span class="dm-chip" id="dmNear" data-i18n="dm.near">Nearest first</span><span class="dm-chip" data-i18n="dm.camp">Camping</span><span class="dm-chip" data-i18n="dm.tools">Tools</span></div>
+          <div class="dm-grid" id="dmGrid">
+            <div class="dm-card" id="dmTent"><div class="ph" style="background-image:url(img/tent.jpg)"></div><div class="b"><b data-i18n="dm.tent">Tent for 4</b><span class="m"><span class="dm-km">0.6 km</span> · Kristiine</span><span class="p">€8 <small data-i18n="dm.day">/ day</small></span></div></div>
+            <div class="dm-card"><div class="ph" style="background-image:url(img/drill.jpg)"></div><div class="b"><b data-i18n="dm.drill">Cordless drill</b><span class="m"><span class="dm-km">1.2 km</span> · Mustamäe</span><span class="p">€5 <small data-i18n="dm.day">/ day</small></span></div></div>
+            <div class="dm-card"><div class="ph" style="background-image:url(img/camera.jpg)"></div><div class="b"><b data-i18n="dm.cam">Camera with lens</b><span class="m"><span class="dm-km">2.1 km</span> · Kesklinn</span><span class="p">€12 <small data-i18n="dm.day">/ day</small></span></div></div>
+            <div class="dm-card"><div class="ph dm-emoji">🎲</div><div class="b"><b data-i18n="dm.games">Board games</b><span class="m"><span class="dm-km">0.9 km</span> · Kristiine</span><span class="p">€3 <small data-i18n="dm.day">/ day</small></span></div></div>
+          </div>
+        </div>
+
+        <div class="dm-scr" id="dm1">
+          <span class="dm-back" data-i18n="dm.back">← Back</span>
+          <div class="dm-photo"></div>
+          <div class="dm-title" id="dmTitle">Tent for 4</div>
+          <p class="dm-note"><span id="dmState">Translated automatically</span> · <u id="dmToggle">Show original</u></p>
+          <div class="dm-price">€8 <small data-i18n="dm.perday">per day</small></div>
+          <div class="dm-facts"><span class="dm-fact"><span data-i18n="dm.dep">Deposit</span> €40</span><span class="dm-fact">0.6 km</span><span class="dm-fact">★ 5.0</span></div>
+          <div class="dm-owner"><span class="dm-av">M</span><div><b>Maarja</b><span class="dm-ver">✓ <span data-i18n="dm.ver">Verified</span></span><br><small data-i18n="dm.owner">Owner · replies within an hour</small></div></div>
+          <span class="dm-btn" id="dmBook" data-i18n="dm.book">Choose dates</span>
+        </div>
+
+        <div class="dm-scr" id="dm2">
+          <span class="dm-back" data-i18n="dm.back">← Back</span>
+          <div class="dm-h" data-i18n="dm.when">When do you need it?</div>
+          <div class="dm-cal"><div class="mh"><span data-i18n="dm.month">December 2026</span><span>‹ ›</span></div><div class="dm-days" id="dmDays"></div></div>
+          <div class="dm-total" id="dmTotal">
+            <div><span data-i18n="dm.rent2">Rent, 2 days</span><span>€16.00</span></div>
+            <div><span data-i18n="dm.fee">Service fee</span><span>€2.00</span></div>
+            <div class="sum"><span data-i18n="dm.pay">You pay on pickup day</span><span>€18.00</span></div>
+            <div class="dm-held"><span data-i18n="dm.held">Deposit, only held on card</span><span>€40.00</span></div>
+          </div>
+          <span class="dm-btn" id="dmSend" data-i18n="dm.send">Send booking request</span>
+        </div>
+
+        <div class="dm-scr" id="dm3">
+          <div class="dm-h" data-i18n="dm.rentals">Rentals</div>
+          <div class="dm-bk">
+            <div class="hd"><span class="th"></span><div><b data-i18n="dm.tent">Tent for 4</b><br><small data-i18n="dm.dates">19–20 Dec · Maarja</small></div></div>
+            <span class="dm-st" id="dmSt">Requested</span>
+            <div class="dm-track" id="dmTrack"><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="dm-info" id="dmInfo"></p>
+          </div>
+          <div class="dm-rate" id="dmRate"><b data-i18n="dm.rate">How was renting from Maarja?</b><div class="dm-stars" id="dmStars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div></div>
+        </div>
+
+        <div class="dm-dock">
+          <span class="on"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><em data-i18n="dm.d1">Explore</em></span>
+          <span><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg><em data-i18n="dm.d2">Rentals</em></span>
+          <span class="nw"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><em data-i18n="dm.d3">List item</em></span>
+          <span><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><em data-i18n="dm.d4">Profile</em></span>
+        </div>
+        <div class="dm-toast" id="dmToast"></div>
+        <div class="dm-cur" id="dmCur"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -574,7 +716,7 @@ main,footer{transition:opacity .2s ease}
       <details><summary data-i18n="faq.q5">What can I list?</summary><p class="ans" data-i18n="faq.a5">Everyday items worth up to €500: tools, camping and sports gear, cameras, party equipment and more. Unsafe or illegal items are not allowed.</p></details>
       <details><summary data-i18n="faq.q6">How do pickup and return work?</summary><p class="ans" data-i18n="faq.a6">Agree on a time and place in the chat, meet the owner and check the item together. At return, the owner taps “Accepted” to close the rental.</p></details>
       <details><summary data-i18n="faq.q7">When and where does ShareShelf launch?</summary><p class="ans" data-i18n="faq.a7">We start with a pilot in Tallinn. Join the waitlist to get an invite as soon as your area opens.</p></details>
-      <details><summary data-i18n="faq.q8">Is there an app?</summary><p class="ans" data-i18n="faq.a8">Not yet. You can try our clickable prototype today. It runs in your phone's browser, so there's nothing to install.</p></details>
+      <details><summary data-i18n="faq.q8">Is there an app?</summary><p class="ans" data-i18n="faq.a8">Yes. Open <a href="app/">shareshelf.ee/app</a> on your phone. It runs in the browser, so there's nothing to install, and you can add it to your home screen.</p></details>
     </div>
   </div>
 </section>
@@ -637,7 +779,7 @@ main,footer{transition:opacity .2s ease}
   const PRIV = '<a href="privacy.html">';
   const T = {
     et: {
-      'nav.how':'Kuidas see töötab','nav.proto':'Prototüüp','nav.trust':'Usaldus','nav.partners':'Partnerid','nav.team':'Meeskond','nav.faq':'KKK','nav.cta':'Ava rakendus','hero.app':'Proovi rakendust','foot.app':'Rakendus',
+      'nav.how':'Kuidas see töötab','nav.proto':'Demo','nav.trust':'Usaldus','nav.partners':'Partnerid','nav.team':'Meeskond','nav.faq':'KKK','nav.cta':'Ava rakendus','hero.app':'Proovi rakendust','foot.app':'Rakendus',
       'hero.pill':'Pilootprojekt käib Tallinnas',
       'hero.h1a':'Milleks osta','hero.h1b':'mida kasutad vaid korra?',
       'hero.lead':'Rendi igapäevaseid asju naabritelt paari tänava kauguselt. Trell üheks õhtuks, telk nädalavahetuseks, kaamera projektiks. Omanikud teenivad asjadega, mis muidu seisavad kasutult.',
@@ -661,12 +803,17 @@ main,footer{transition:opacity .2s ease}
       'how.s4':'Tagasta ja hinda','how.p4':'Omanik vajutab „Vastu võetud“, tagatisraha vabastatakse ja te hindate teineteist.',
       'side.r':'Vajad midagi?','side.r1':'Saad selle päevaks või nädalavahetuseks, kodu lähedalt','side.r2':'Maksad murdosa ostuhinnast','side.r3':'Ei pea kelleltki paluma ega asja hoiustama',
       'side.o':'Sul on midagi pakkuda?','side.o1':'Teeni matka-, spordi- või fotovarustusega, mis seisab kasutult','side.o2':'Rendi ainult kinnitatud inimestele ja tagatisrahaga','side.o3':'Kontrolli iga asja enne rendi lõpetamist',
-      'proto.eyebrow':'Prototüüp','proto.h2':'Klõpsa ise läbi','proto.p':'Klikitav prototüüp näitab kogu teekonda. Vali ekraan või lase sel ise mängida.',
-      'proto.t1':'Otsi lähedalt','proto.d1':'Kategooriad, filtrid ja asjad sinu ümber',
-      'proto.t2':'Vaata asja','proto.d2':'Päevahind, tagatisraha ja kinnitatud omanik',
-      'proto.t3':'Broneeri päevad','proto.d3':'Vali kuupäevad ja näe summat enne maksmist',
-      'proto.t4':'Lisa oma asi','proto.d4':'AI pakub pealkirja, kategooria ja õiglase hinna',
-      'proto.btn':'Ava prototüüp',
+      'proto.eyebrow':'Päris rakendus','proto.h2':'Vaata, kuidas see töötab','proto.p':'Nii töötab ShareShelf juba täna, otsingust tagastuseni. Vali samm või lase sel ise mängida.',
+      'proto.t1':'Leia lähedalt','proto.d1':'Otsi mis tahes keeles, lähemad asjad enne',
+      'proto.t2':'Vaata asja','proto.d2':'Hind, tagatis, kinnitatud omanik, automaatne tõlge',
+      'proto.t3':'Broneeri päevad','proto.d3':'Vali kuupäevad ja näe summat enne saatmist',
+      'proto.t4':'Jälgi iga sammu','proto.d4':'Taotlusest tagastuseni, siis hinnake teineteist',
+      'proto.btn':'Ava rakendus',
+      'dm.ph':'Otsi telki, trelli, kaamerat…','dm.near':'Lähemad enne','dm.camp':'Matkamine','dm.tools':'Tööriistad',
+      'dm.tent':'Telk neljale','dm.drill':'Akutrell','dm.cam':'Kaamera objektiiviga','dm.games':'Lauamängud','dm.day':'/ päev',
+      'dm.back':'← Tagasi','dm.perday':'päevas','dm.dep':'Tagatis','dm.ver':'Kinnitatud','dm.owner':'Omanik · vastab tunni jooksul','dm.book':'Vali kuupäevad',
+      'dm.when':'Millal sul seda vaja on?','dm.month':'Detsember 2026','dm.rent2':'Rent, 2 päeva','dm.fee':'Teenustasu','dm.pay':'Maksad järeletulekupäeval','dm.held':'Tagatis, ainult broneeritakse kaardil','dm.send':'Saada broneerimissoov',
+      'dm.rentals':'Rendid','dm.dates':'19.–20. dets · Maarja','dm.rate':'Kuidas oli Maarjalt rentida?','dm.d1':'Avasta','dm.d2':'Rendid','dm.d3':'Lisa asi','dm.d4':'Profiil',
       'trust.eyebrow':'Usaldus ja turvalisus','trust.h2':'Lahendame peamise mure: kahjustused',
       'trust.p':'Võõralt rentides muretsevad inimesed kõige rohkem kahjustuste pärast. Seepärast kehtivad igale rendile samad selged reeglid.',
       'trust.h_1':'Kinnitatud inimesed','trust.p_1':'Iga kasutaja kinnitab oma isiku enne esimest renti.',
@@ -700,12 +847,12 @@ main,footer{transition:opacity .2s ease}
       'faq.q5':'Mida saan välja panna?','faq.a5':'Igapäevased asjad väärtusega kuni 500 €: tööriistad, matka- ja spordivarustus, kaamerad, peotehnika ja muu. Ohtlikud või ebaseaduslikud asjad ei ole lubatud.',
       'faq.q6':'Kuidas toimub üleandmine ja tagastamine?','faq.a6':'Lepite vestluses kokku aja ja koha, kohtute omanikuga ja kontrollite asja koos. Tagastamisel vajutab omanik „Vastu võetud“ ja rent lõpeb.',
       'faq.q7':'Millal ja kus ShareShelf käivitub?','faq.a7':'Pilootprojekt käib juba Tallinnas. Ava rakendus, lisa ese või küsi seda, mida vajad.',
-      'faq.q8':'Kas rakendus on olemas?','faq.a8':'Veel mitte. Meie klikitavat prototüüpi saad proovida juba täna. See töötab telefoni brauseris, nii et midagi pole vaja installida.',
+      'faq.q8':'Kas rakendus on olemas?','faq.a8':'Jah. Ava telefonis <a href="app/">shareshelf.ee/app</a>. See töötab brauseris, nii et midagi pole vaja installida, ja selle saab lisada avakuvale.',
       'foot.h2':'Rendi. Kasuta.<br><em>Tagasta.</em>','foot.survey':'Aita ShareShelfi kujundada, vasta 3-minutilisele küsitlusele:',
       'foot.loc':'© ShareShelf · Tallinn, Eesti · Varsti tulekul','foot.privacy':'Privaatsusteade','foot.terms':'Tingimused','foot.agreement':'Rendileping'
     },
     ru: {
-      'nav.how':'Как это работает','nav.proto':'Прототип','nav.trust':'Доверие','nav.partners':'Партнёрам','nav.team':'Команда','nav.faq':'Вопросы','nav.cta':'Открыть приложение','hero.app':'Попробовать приложение','foot.app':'Приложение',
+      'nav.how':'Как это работает','nav.proto':'Демо','nav.trust':'Доверие','nav.partners':'Партнёрам','nav.team':'Команда','nav.faq':'Вопросы','nav.cta':'Открыть приложение','hero.app':'Попробовать приложение','foot.app':'Приложение',
       'hero.pill':'Пилот уже работает в Таллинне',
       'hero.h1a':'Зачем покупать','hero.h1b':'ради одного раза?',
       'hero.lead':'Бери в аренду повседневные вещи у соседей в паре улиц от тебя. Дрель на вечер, палатку на выходные, камеру для проекта. Владельцы зарабатывают на вещах, которые обычно просто лежат.',
@@ -729,12 +876,17 @@ main,footer{transition:opacity .2s ease}
       'how.s4':'Верни и оцени','how.p4':'Владелец нажимает «Принято», залог возвращается, и вы оцениваете друг друга.',
       'side.r':'Что-то нужно?','side.r1':'Бери на день или на выходные, рядом с домом','side.r2':'Плати малую долю цены покупки','side.r3':'Не нужно просить об одолжении и хранить вещь',
       'side.o':'Есть что сдать?','side.o1':'Зарабатывай на туристическом, спортивном или фотоснаряжении, которое простаивает','side.o2':'Сдавай только проверенным людям и с залогом','side.o3':'Проверяй каждую вещь, прежде чем закрыть аренду',
-      'proto.eyebrow':'Прототип','proto.h2':'Попробуй сам','proto.p':'Кликабельный прототип показывает весь путь. Выбери экран или просто смотри.',
-      'proto.t1':'Поиск рядом','proto.d1':'Категории, фильтры и вещи вокруг тебя',
-      'proto.t2':'Карточка вещи','proto.d2':'Цена за день, залог и проверенный владелец',
-      'proto.t3':'Бронирование','proto.d3':'Выбери даты и увидь итог до оплаты',
-      'proto.t4':'Сдай своё','proto.d4':'ИИ предложит название, категорию и честную цену',
-      'proto.btn':'Открыть прототип',
+      'proto.eyebrow':'Настоящее приложение','proto.h2':'Посмотри, как это работает','proto.p':'Так ShareShelf работает уже сегодня, от поиска до возврата. Выбери шаг или просто смотри.',
+      'proto.t1':'Найди рядом','proto.d1':'Поиск на любом языке, сначала ближайшие вещи',
+      'proto.t2':'Карточка вещи','proto.d2':'Цена, залог, проверенный владелец, автоперевод',
+      'proto.t3':'Выбери дни','proto.d3':'Выбери даты и увидь итог до отправки',
+      'proto.t4':'Следи за каждым шагом','proto.d4':'От запроса до возврата, потом оцените друг друга',
+      'proto.btn':'Открыть приложение',
+      'dm.ph':'Ищи палатку, дрель, камеру…','dm.near':'Сначала ближайшие','dm.camp':'Туризм','dm.tools':'Инструменты',
+      'dm.tent':'Палатка на четверых','dm.drill':'Аккумуляторная дрель','dm.cam':'Камера с объективом','dm.games':'Настольные игры','dm.day':'/ день',
+      'dm.back':'← Назад','dm.perday':'в день','dm.dep':'Залог','dm.ver':'Проверен','dm.owner':'Владелец · отвечает в течение часа','dm.book':'Выбрать даты',
+      'dm.when':'Когда тебе это нужно?','dm.month':'Декабрь 2026','dm.rent2':'Аренда, 2 дня','dm.fee':'Сервисный сбор','dm.pay':'Оплата в день получения','dm.held':'Залог, только блокируется на карте','dm.send':'Отправить запрос',
+      'dm.rentals':'Аренды','dm.dates':'19–20 дек · Maarja','dm.rate':'Как прошла аренда у Maarja?','dm.d1':'Каталог','dm.d2':'Аренды','dm.d3':'Сдать вещь','dm.d4':'Профиль',
       'trust.eyebrow':'Доверие и безопасность','trust.h2':'Решаем главный страх: поломки',
       'trust.p':'Больше всего при аренде у незнакомца люди боятся повреждений. Поэтому у каждой аренды одни и те же понятные правила.',
       'trust.h_1':'Проверенные люди','trust.p_1':'Каждый пользователь подтверждает личность перед первой арендой.',
@@ -768,7 +920,7 @@ main,footer{transition:opacity .2s ease}
       'faq.q5':'Что можно сдавать?','faq.a5':'Повседневные вещи стоимостью до 500 €: инструменты, туристическое и спортивное снаряжение, камеры, техника для вечеринок и другое. Опасные и запрещённые вещи сдавать нельзя.',
       'faq.q6':'Как проходит передача и возврат?','faq.a6':'Вы договариваетесь о времени и месте в чате, встречаетесь с владельцем и вместе проверяете вещь. При возврате владелец нажимает «Принято», и аренда закрывается.',
       'faq.q7':'Когда и где запускается ShareShelf?','faq.a7':'Пилот уже работает в Таллинне. Открой приложение, сдай вещь или попроси ту, что нужна.',
-      'faq.q8':'Есть ли приложение?','faq.a8':'Пока нет. Кликабельный прототип можно попробовать уже сейчас. Он работает в браузере телефона, ничего устанавливать не нужно.',
+      'faq.q8':'Есть ли приложение?','faq.a8':'Да. Откройте на телефоне <a href="app/">shareshelf.ee/app</a>. Оно работает в браузере, ничего устанавливать не нужно, и его можно добавить на главный экран.',
       'foot.h2':'Арендуй. Пользуйся.<br><em>Верни.</em>','foot.survey':'Помоги сделать ShareShelf лучше — пройди опрос на 3 минуты:',
       'foot.loc':'© ShareShelf · Таллинн, Эстония · Скоро запуск','foot.privacy':'Конфиденциальность','foot.terms':'Условия','foot.agreement':'Договор аренды'
     }
@@ -803,6 +955,7 @@ main,footer{transition:opacity .2s ease}
     const mq = $('mq'); mq.innerHTML += mq.innerHTML; // seamless loop
     swapReset();
     calc();
+    window.dispatchEvent(new Event('ss-lang'));
   }
   langBtns.forEach(b => b.onclick = () => {
     store('ss-lang', b.dataset.lang);
@@ -857,22 +1010,152 @@ main,footer{transition:opacity .2s ease}
   items.forEach(b => b.onclick = () => { items.forEach(x => x.setAttribute('aria-pressed', x === b)); cur = b; calc(); });
   days.oninput = calc;
 
-  /* ---------- prototype slideshow ---------- */
+  /* ---------- live app demo ---------- */
+  const DM = {
+    en: { q: 'tent', orig: 'Telk neljale', auto: 'Translated automatically', origL: 'Original text', showO: 'Show original', showT: 'Show translation', sent: 'Booking request sent', thanks: 'Thanks for rating!',
+      st: ['Requested', 'Confirmed', 'Paid', 'In use', 'Returned'],
+      info: ['Waiting for Maarja to confirm', 'Pick up on Sat 19 Dec', 'Paid · deposit held on card', 'Return by Sun 20 Dec', 'Return checked · deposit released'] },
+    et: { q: 'telk', orig: 'Палатка на четверых', auto: 'Automaatne tõlge', origL: 'Originaaltekst', showO: 'Näita originaali', showT: 'Näita tõlget', sent: 'Broneerimissoov saadetud', thanks: 'Aitäh hinnangu eest!',
+      st: ['Taotletud', 'Kinnitatud', 'Makstud', 'Kasutusel', 'Tagastatud'],
+      info: ['Ootab Maarja kinnitust', 'Järeletulek L, 19. dets', 'Makstud · tagatis kaardil broneeritud', 'Tagasta P, 20. dets', 'Tagastus kontrollitud · tagatis vabastatud'] },
+    ru: { q: 'палатка', orig: 'Telk neljale', auto: 'Переведено автоматически', origL: 'Оригинальный текст', showO: 'Показать оригинал', showT: 'Показать перевод', sent: 'Запрос отправлен', thanks: 'Спасибо за оценку!',
+      st: ['Запрос', 'Подтверждено', 'Оплачено', 'В аренде', 'Возвращено'],
+      info: ['Ждём подтверждения от Maarja', 'Забрать в сб, 19 дек', 'Оплачено · залог заблокирован на карте', 'Вернуть до вс, 20 дек', 'Возврат проверен · залог разблокирован'] }
+  };
+  const D = () => DM[lang] || DM.en;
   const tabs = [...document.querySelectorAll('#screens button')];
-  const imgs = [...document.querySelectorAll('#phone img')];
-  const proto = $('proto');
-  let si = 0, timer;
-  function show(i) {
-    si = i;
-    tabs.forEach((t, k) => t.setAttribute('aria-selected', k === i));
-    imgs.forEach((m, k) => m.classList.toggle('on', k === i));
-    const p = tabs[i].querySelector('.prog'); p.style.animation = 'none'; p.offsetWidth; p.style.animation = '';
+  const proto = $('proto'), phone = $('phone'), stage = $('stage'), finger = $('dmCur');
+  const scr = [0, 1, 2, 3].map(i => $('dm' + i));
+  const dock = [...stage.querySelectorAll('.dm-dock span')];
+  const cal = $('dmDays');
+  cal.innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="wd">${d}</span>`).join('') + '<span></span>' +
+    Array.from({ length: 31 }, (_, i) => `<span class="${i + 1 < 16 ? 'past' : ''}" data-d="${i + 1}">${i + 1}</span>`).join('');
+  const fit = () => {
+    const s = phone.clientWidth / 320;
+    stage.style.transform = `scale(${s})`;
+    stage.style.height = (phone.clientHeight / s) + 'px';
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(phone);
+  fit();
+
+  const DUR = [8500, 8000, 6500, 9000];
+  let run = 0, si = 0, seen = false;
+  const fast = reduce;
+  const sleep = (ms, r) => new Promise((ok, no) => setTimeout(() => (r === run ? ok() : no(0)), fast ? 0 : ms));
+  function pos(el) {
+    const a = el.getBoundingClientRect(), b = stage.getBoundingClientRect(), s = b.width / 320;
+    return [(a.left - b.left + a.width / 2) / s, (a.top - b.top + a.height / 2) / s];
   }
-  function play() { clearInterval(timer); if (!reduce) timer = setInterval(() => show((si + 1) % tabs.length), 4500); }
-  tabs.forEach((t, i) => t.onclick = () => { show(i); play(); });
-  proto.addEventListener('mouseenter', () => { clearInterval(timer); proto.classList.add('paused'); });
-  proto.addEventListener('mouseleave', () => { proto.classList.remove('paused'); play(); });
-  play();
+  async function tap(el, r) {
+    if (fast) return;
+    const [x, y] = pos(el);
+    finger.style.opacity = 1;
+    finger.style.transform = `translate(${x}px,${y}px)`;
+    await sleep(800, r);
+    finger.classList.remove('tap'); void finger.offsetWidth; finger.classList.add('tap');
+    await sleep(220, r);
+  }
+  function screen(i) {
+    const prev = scr.find(s => s.classList.contains('on'));
+    scr.forEach(s => s.classList.remove('on', 'out'));
+    if (prev && prev !== scr[i]) prev.classList.add('out');
+    scr[i].classList.add('on');
+    dock.forEach((d, k) => d.classList.toggle('on', k === (i === 3 ? 1 : 0)));
+  }
+  async function toast(text, r, ms) {
+    const t = $('dmToast'); t.textContent = text; t.classList.add('on');
+    try { await sleep(ms, r); } finally { if (!fast) t.classList.remove('on'); }
+  }
+  const press = async (el, r) => { el.classList.add('press'); try { await sleep(160, r); } finally { el.classList.remove('press'); } };
+
+  const SCENES = [
+    async r => { // search, nearest first, open the tent
+      screen(0);
+      const s = $('dmSearch'), q = $('dmQ'), cards = [...stage.querySelectorAll('.dm-card')];
+      s.classList.remove('focus'); q.textContent = ''; $('dmPh').hidden = false;
+      $('dmNear').classList.remove('on'); $('dmGrid').classList.remove('near'); cards.forEach(c => c.classList.remove('dim'));
+      await sleep(600, r);
+      await tap($('dmNear'), r);
+      $('dmNear').classList.add('on'); $('dmGrid').classList.add('near');
+      await sleep(700, r);
+      await tap(s, r);
+      s.classList.add('focus'); $('dmPh').hidden = true;
+      for (const ch of D().q) { q.textContent += ch; await sleep(150, r); }
+      cards.forEach(c => c.classList.toggle('dim', c.id !== 'dmTent'));
+      await sleep(900, r);
+      await tap($('dmTent'), r);
+    },
+    async r => { // item page: translation and back, then choose dates
+      screen(1);
+      const title = $('dmTitle'), st = $('dmState'), tg = $('dmToggle');
+      const tr = () => { title.textContent = (T[lang] || EN)['dm.tent'] || EN['dm.tent']; st.textContent = D().auto; tg.textContent = D().showO; };
+      tr();
+      await sleep(1100, r);
+      await tap(tg, r);
+      title.textContent = D().orig; st.textContent = D().origL; tg.textContent = D().showT;
+      await sleep(1300, r);
+      await tap(tg, r);
+      tr();
+      await sleep(700, r);
+      await tap($('dmBook'), r);
+      await press($('dmBook'), r);
+    },
+    async r => { // calendar and total
+      screen(2);
+      const d19 = cal.querySelector('[data-d="19"]'), d20 = cal.querySelector('[data-d="20"]');
+      d19.classList.remove('sel'); d20.classList.remove('sel'); $('dmTotal').classList.remove('on');
+      await sleep(700, r);
+      await tap(d19, r); d19.classList.add('sel');
+      await tap(d20, r); d20.classList.add('sel'); $('dmTotal').classList.add('on');
+      await sleep(900, r);
+      await tap($('dmSend'), r);
+      await press($('dmSend'), r);
+      await toast(D().sent, r, 1500);
+    },
+    async r => { // rental steps, then rating
+      screen(3);
+      const bars = [...$('dmTrack').children], stars = [...$('dmStars').children];
+      const step = k => {
+        bars.forEach((b, j) => b.classList.toggle('on', j <= k));
+        $('dmSt').textContent = D().st[k]; $('dmSt').classList.toggle('ok', k > 0);
+        $('dmInfo').textContent = D().info[k];
+      };
+      step(0); $('dmRate').classList.remove('on'); stars.forEach(s => s.classList.remove('on'));
+      if (!fast) finger.style.opacity = 0;
+      for (let k = 1; k < 5; k++) { await sleep(1000, r); step(k); }
+      await sleep(500, r);
+      $('dmRate').classList.add('on');
+      await sleep(500, r);
+      await tap(stars[4], r);
+      for (const s of stars) { s.classList.add('on'); await sleep(70, r); }
+      await toast(D().thanks, r, 1400);
+    }
+  ];
+
+  async function play(i) {
+    const r = ++run;
+    for (;;) {
+      si = i;
+      tabs.forEach((t, k) => t.setAttribute('aria-selected', k === i));
+      const p = tabs[i].querySelector('.prog');
+      p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; p.style.animationDuration = DUR[i] + 'ms';
+      const t0 = performance.now();
+      try {
+        await SCENES[i](r);
+        if (fast) return;
+        await sleep(Math.max(300, DUR[i] - (performance.now() - t0)), r);
+      } catch (e) { return; }
+      i = (i + 1) % SCENES.length;
+    }
+  }
+  function stop() { run++; finger.style.opacity = 0; proto.classList.add('paused'); }
+  function go(i) { proto.classList.remove('paused'); play(i); }
+  tabs.forEach((t, i) => t.onclick = () => { seen = true; go(i); });
+  if ('IntersectionObserver' in window && !fast) {
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; seen ? go(si) : stop(); }, { threshold: .35 }).observe(phone);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (seen) go(si); });
+  } else play(0);
+  window.addEventListener('ss-lang', () => { $('dmLang').textContent = lang.toUpperCase(); if (seen || fast) go(si); });
 
   /* ---------- start language: saved, else browser, else English ---------- */
   let start = store('ss-lang');
