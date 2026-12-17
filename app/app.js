@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=36';
-import { agreementHtml } from './agreement.js?v=36';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=36';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=36';
+import { t, getLang, setLang, locale } from './i18n.js?v=37';
+import { agreementHtml } from './agreement.js?v=37';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=37';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=37';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
 const APP_VERSION = '2026-12-15.1';
@@ -548,8 +548,8 @@ async function renderHome() {
     const why = document.getElementById('near-why');
     if (why) {
       const placed = data.some((i) => i.owner_id !== me.id && distanceKm(i) != null);
-      why.hidden = !myPos() || (placed && !farAway());
-      why.textContent = !myPos() ? '' : !placed ? t('Location is on. Distances will appear as soon as owners add a place to their items.') : t('You seem to be far from Tallinn, so the distances are large.');
+      why.hidden = !myPos() || (placed && !farAway() && !fromHome());
+      why.textContent = !myPos() ? '' : fromHome() ? t('Distances are counted from the centre of {d}. For exact ones, allow location for this site in your browser settings.', { d: t(profile?.district || '') }) : !placed ? t('Location is on. Distances will appear as soon as owners add a place to their items.') : t('You seem to be far from Tallinn, so the distances are large.');
     }
     if (myPos()) { // nearest first; items without a place stay at the end, newest first
       const km = new Map(list.map((i) => [i, distanceKm(i) ?? 1e9]));
@@ -573,12 +573,17 @@ async function renderHome() {
   const closeTip = () => { markTip('near'); document.getElementById('tip-near')?.remove(); };
   document.querySelector('#tip-near button')?.addEventListener('click', closeTip);
   const drawNear = () => { near.setAttribute('aria-pressed', String(!!myPos())); draw(); };
-  restore().then((ok) => { if (ok && near.isConnected) drawNear(); });
+  restore(profile?.district).then((ok) => { if (ok && near.isConnected) drawNear(); });
   near.addEventListener('click', async () => {
     closeTip();
     if (myPos()) { turnOff(); drawNear(); return; }
     near.disabled = true; near.querySelector('span').textContent = t('Finding you…');
-    try { await turnOn(); } catch (err) { toast(locateError(err), true); }
+    try { await turnOn(); } catch (err) {
+      // No location from the phone: fall back to the home district from the profile.
+      if (useDistrict(profile?.district)) toast(t('Distances are from your home district, {d}.', { d: t(profile.district) }));
+      else toast(t('No access to your location. Set your home district in Profile to see distances.'), true);
+      console.warn('locate', err?.code, locateError(err));
+    }
     near.disabled = false; near.querySelector('span').textContent = t('Nearby');
     if (near.isConnected) drawNear();
   });
@@ -612,7 +617,7 @@ async function renderItem(id) {
   const mine = it.owner_id === me.id;
   const ownerName = it.profiles?.display_name || t('ShareShelf user');
   const trd = trOf(it), canTranslate = !mine && !!it.tr?.[getLang()];
-  if (!mine) restore().then(() => { const el = document.getElementById('dist-km'); if (el && location.hash.includes(it.id) && distanceText(it)) el.textContent = ' · ' + distanceText(it); });
+  if (!mine) restore(profile?.district).then(() => { const el = document.getElementById('dist-km'); if (el && location.hash.includes(it.id) && distanceText(it)) el.textContent = ' · ' + distanceText(it); });
   setView(`
     <a class="link" href="#/">${t('← Back')}</a>
     ${urls.length ? `<div class="gallery">${urls.map((u, i) => `<img src="${u}" alt="${esc(it.title)}, photo ${i + 1}">`).join('')}</div>` : `<div class="thumb" style="border-radius:16px">${esc(t(it.category))}</div>`}

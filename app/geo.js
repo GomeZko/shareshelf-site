@@ -1,6 +1,6 @@
 // Distance to items. The renter's position stays on this device and is never sent anywhere.
 // Items carry only the centre of a ~500 m square (see supabase/014_item_area.sql).
-import { t, locale } from './i18n.js?v=36';
+import { t, locale } from './i18n.js?v=37';
 
 let pos = null; // renter's position, in memory only
 export const myPos = () => pos;
@@ -33,14 +33,26 @@ export const locateError = (err) => t(
 // Far from Tallinn centre? Then every distance will look huge, so say why.
 export const farAway = () => !!pos && distanceKm({ area_lat: 59.437, area_lng: 24.7536 }) > 40;
 
-const remember = (on) => { try { on ? localStorage.setItem('ss-near', '1') : localStorage.removeItem('ss-near'); } catch { /* private mode */ } };
-export async function turnOn() { pos = await locate(); remember(true); }
-export function turnOff() { pos = null; remember(false); }
+// 'ss-near': '1' = the phone's location, 'home' = the home district from the profile.
+const remember = (how) => { try { how ? localStorage.setItem('ss-near', how) : localStorage.removeItem('ss-near'); } catch { /* private mode */ } };
+export async function turnOn() { pos = await locate(); remember('1'); }
+export function turnOff() { pos = null; remember(null); }
+// No location from the phone: measure from the centre of the person's home district instead.
+export function useDistrict(district) {
+  const c = DISTRICT_CENTRES[district];
+  if (!c) return false;
+  pos = { lat: c[0], lng: c[1], approx: true };
+  remember('home');
+  return true;
+}
+export const fromHome = () => !!pos?.approx;
 // If the person turned distances on before and the browser still allows it, find them again without asking.
-export async function restore() {
+export async function restore(homeDistrict) {
   if (pos) return true;
   try {
-    if (localStorage.getItem('ss-near') !== '1') return false;
+    const how = localStorage.getItem('ss-near');
+    if (how === 'home') return useDistrict(homeDistrict);
+    if (how !== '1') return false;
     if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return false;
     pos = await locate();
     return true;
@@ -70,7 +82,7 @@ export function distanceKm(item) {
 export function distanceText(item) {
   const d = distanceKm(item);
   if (d === null) return '';
-  const exact = placeOf(item)[2];
+  const exact = placeOf(item)[2] && !pos.approx;
   if (exact && d < 1) return t('less than 1 km');
   const n = exact ? (d < 10 ? Math.round(d * 2) / 2 : Math.round(d)) : Math.max(1, Math.round(d));
   return t('≈ {n} km', { n: new Intl.NumberFormat(locale()).format(n) });
