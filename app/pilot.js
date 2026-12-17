@@ -1,5 +1,5 @@
 // Pilot dashboard markup, shared by the app (#/pilot) and the team page (admin.html).
-import { t, locale } from './i18n.js?v=32';
+import { t, locale } from './i18n.js?v=33';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
@@ -132,4 +132,38 @@ export async function mountTeamItems(sb, box, toast) {
     if (ok) reloadLog();
   });
   draw(); drawLog();
+}
+
+// Team-only: pilot goal, returning renters and the last 12 weeks (supabase/018), with a CSV export.
+export async function mountWeekly(sb, box) {
+  const { data: w, error } = await sb.rpc('pilot_weekly');
+  if (!box.isConnected) return;
+  if (error) { box.innerHTML = /TEAM_ONLY/.test(error.message) ? '' : `<p class="muted small">${t('Weekly numbers are not available yet.')}</p>`; return; }
+  const n = (v) => new Intl.NumberFormat(locale()).format(v);
+  const date = (d) => new Date(d + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  const g = w.goal, pct = Math.min(100, Math.round((g.done / g.target) * 100));
+  const started = new Date() >= new Date(g.start + 'T00:00:00');
+  const rep = w.repeat.renters ? Math.round((w.repeat.returning / w.repeat.renters) * 100) : 0;
+  const cols = [
+    ['week', t('Week')], ['signups', t('Sign-ups')], ['listings', t('New listings')], ['requests', t('Requests')],
+    ['completed', t('Completed')], ['repeat_rentals', t('Repeat')], ['damage', t('Damage')], ['turnover', t('Turnover')], ['fees', t('Fees')], ['rating', t('Rating')],
+  ];
+  const cell = (k, v) => k === 'week' ? date(v) : ['turnover', 'fees'].includes(k) ? eur(v) : k === 'rating' ? (v ? `★ ${v}` : '—') : n(v);
+  box.innerHTML = `
+    <section class="card stack"><h2>${t('Pilot goal')}</h2>
+      <div class="spread"><span>${t('Completed rentals, {from} – {to}', { from: date(g.start), to: date(g.end) })}</span><b>${n(g.done)} / ${n(g.target)}</b></div>
+      <div class="goal" role="progressbar" aria-valuemin="0" aria-valuemax="${g.target}" aria-valuenow="${g.done}"><span style="width:${pct}%"></span></div>
+      <p class="meta">${started ? t('{n} days left.', { n: g.days_left }) : t('The pilot starts on {date}.', { date: date(g.start) })}
+        ${t('Returning renters: {a} of {b} ({p}%).', { a: w.repeat.returning, b: w.repeat.renters, p: rep })}</p>
+    </section>
+    <section class="card stack"><div class="spread"><h2>${t('Week by week')}</h2><button class="btn secondary" id="wk-csv">${t('Download CSV')}</button></div>
+      <div class="table-wrap"><table class="wk"><thead><tr>${cols.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead>
+      <tbody>${w.weeks.map((r) => `<tr>${cols.map(([k]) => `<td>${cell(k, r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <p class="meta">${t('Weeks run Monday to Sunday. A rental counts in the week of its return check.')}</p>
+    </section>`;
+  box.querySelector('#wk-csv').onclick = () => {
+    const rows = [cols.map(([k]) => k).join(','), ...w.weeks.map((r) => cols.map(([k]) => r[k] ?? '').join(','))];
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })), download: `shareshelf-pilot-weeks.csv` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
 }

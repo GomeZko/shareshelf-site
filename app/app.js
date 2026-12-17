@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=32';
-import { agreementHtml } from './agreement.js?v=32';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=32';
-import { statsHtml, mountTeamItems, reasonText } from './pilot.js?v=32';
+import { t, getLang, setLang, locale } from './i18n.js?v=33';
+import { agreementHtml } from './agreement.js?v=33';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=33';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=33';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
 const APP_VERSION = '2026-12-15.1';
@@ -504,7 +504,8 @@ async function renderWantedNew() {
 
 // ---------- pilot dashboard (team only) ----------
 async function renderPilot() {
-  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
+  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button><div id="weekly" class="stack"></div><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
+  mountWeekly(sb, document.getElementById('weekly'));
   const { data: s, error } = await sb.rpc('pilot_stats');
   const box = document.getElementById('pilot'); if (!box) return;
   if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
@@ -905,8 +906,10 @@ function bookingCard(b, urlOf, reviewed) {
     const po = Array.isArray(b.payouts) ? b.payouts[0] : b.payouts;
     if (owner && po) {
       hint += po.status === 'sent'
-        ? `<p class="muted small">${t('Your share, {sum}, was sent to your Stripe account. Stripe pays it out to your bank.', { sum: eur(po.amount) })}</p>`
-        : `<p class="muted small">${t('Your share, {sum}, is waiting for you. <a href="#/me">Set up payouts</a> to receive it.', { sum: eur(po.amount) })}</p>`;
+        ? `<p class="muted small">${t('Your share, {sum}, is on its way to your bank account. Stripe sends it automatically: the first payout can take up to 2 weeks, later ones usually a few days.', { sum: eur(po.amount) })}</p>`
+        : po.status === 'failed'
+          ? `<p class="muted small">${t('Your share, {sum}, could not be sent yet. We try again when you open your Profile. If it does not arrive, write to hello@shareshelf.ee.', { sum: eur(po.amount) })}</p>`
+          : `<p class="muted small">${t('Your share, {sum}, is waiting for you. <a href="#/me">Set up payouts</a> to receive it.', { sum: eur(po.amount) })}</p>`;
     }
   }
   const n = unreadByBooking[b.id] || 0;
@@ -1048,7 +1051,9 @@ async function renderHandover(id, kind) {
         try {
           const r = await pay('settle', id, { damage });
           toast(r.released ? t('Rental closed. {sum} charged, {rel} hold released.', { sum: eur(r.captured), rel: eur(r.released) }) : t('Rental closed. {sum} charged.', { sum: eur(r.captured) }));
-          if (r.payout && r.payout.status !== 'sent') setTimeout(() => toast(t('Your share, {sum}, is waiting. Set up payouts in Profile to receive it.', { sum: eur(r.payout.amount) })), 3500);
+          if (r.payout) setTimeout(() => toast(r.payout.status === 'sent'
+            ? t('Your share, {sum}, is on its way to your bank account.', { sum: eur(r.payout.amount) })
+            : t('Your share, {sum}, is waiting. Set up payouts in Profile to receive it.', { sum: eur(r.payout.amount) })), 3500);
         } catch (err) { fail(err); }
       } else toast(t(isReturn ? 'Rental closed. Thank you!' : 'Pickup confirmed. Enjoy!'));
       location.hash = isReturn ? '#/review/' + id : '#/rentals';
@@ -1256,7 +1261,7 @@ async function renderPayoutsReturn() {
   try {
     const r = await pay('connect_status');
     await loadProfile();
-    if (r.status === 'active') toast(r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.'));
+    if (r.status === 'active') toast(r.sent ? t('Payouts are on. {n} payout(s) on the way to your bank.', { n: r.sent }) : t('Payouts are on.'));
     else toast(t('Stripe is still checking your details. We will send your money as soon as it is done.'));
   } catch (err) { fail(err); }
   let back = null;
@@ -1269,7 +1274,7 @@ function payoutsCard(acc, waiting) {
     <p class="muted small">${t('You can list items without it. To confirm a rental and get paid, verify your identity with Stripe once; it usually takes a few minutes. Then the rent goes straight to your bank account.')}</p>${wait}
     <button class="btn" data-pay="connect">${t('Verify with Stripe')}</button></section>`;
   if (acc.status === 'active') return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')} <span class="status completed">${t('Verified')}</span></h2>
-    <p class="muted small">${t('After each return check your share goes to your Stripe account, and Stripe sends it to your bank.')}</p>${wait}
+    <p class="muted small">${t('After each return check your share is sent to your bank account through Stripe, automatically. The first payout can take up to 2 weeks, later ones usually a few days.')}</p>${wait}
     <div class="row"><button class="btn secondary" data-pay="dashboard">${t('Open Stripe')}</button>${waiting > 0 ? `<button class="btn secondary" data-pay="status">${t('Send waiting payouts')}</button>` : ''}</div></section>`;
   return `<section class="card stack" id="payouts"><h2>${t('Verification and payouts')} <span class="status requested">${t(acc.status === 'restricted' ? 'Needs info' : 'In review')}</span></h2>
     <p class="muted small">${t(acc.status === 'restricted' ? 'Stripe needs more information before it can pay you.' : 'Stripe is checking your details, or some are still missing.')}</p>${wait}
@@ -1284,7 +1289,7 @@ async function onPayoutsAction(e) {
     if (act === 'dashboard') { const { url } = await pay('dashboard'); busy(btn, false); window.open(url, '_blank', 'noopener'); return; }
     const r = await pay('connect_status');
     await loadProfile();
-    toast(r.status === 'active' ? (r.sent ? t('Payouts are on. {n} waiting payout(s) sent.', { n: r.sent }) : t('Payouts are on.')) : t('Stripe is still checking your details. We will send your money as soon as it is done.'));
+    toast(r.status === 'active' ? (r.sent ? t('Payouts are on. {n} payout(s) on the way to your bank.', { n: r.sent }) : t('Payouts are on.')) : t('Stripe is still checking your details. We will send your money as soon as it is done.'));
     renderMe();
   } catch (err) { busy(btn, false); fail(err); }
 }
@@ -1342,9 +1347,14 @@ async function renderMe() {
   document.getElementById('payouts')?.addEventListener('click', onPayoutsAction);
   document.getElementById('inv-go').onclick = () => shareLink(inviteUrl(), t('Rent everyday things from neighbours in Tallinn. Join me on ShareShelf.'));
   // Stripe may have finished its check since the last visit: ask once, quietly.
-  if (acc && acc.status !== 'active' && !renderMe.checked) {
+  // Once per visit: Stripe may have finished its check, and any payout that is missing or
+  // failed (for example after a Stripe outage) is sent now. Quiet unless money moved.
+  if (acc && !renderMe.checked) {
     renderMe.checked = true;
-    pay('connect_status').then(async (r) => { if (r.status === 'active') { await loadProfile(); if (location.hash === '#/me') renderMe(); } }).catch(() => {});
+    pay('connect_status').then(async (r) => {
+      if (r.sent) toast(t('{n} payout(s) on the way to your bank.', { n: r.sent }));
+      if (r.sent || (r.status === 'active' && acc.status !== 'active')) { await loadProfile(); if (location.hash === '#/me') renderMe(); }
+    }).catch(() => {});
   }
   document.getElementById('out').onclick = () => sb.auth.signOut();
 }

@@ -276,9 +276,34 @@ async function connect(user: any, returnUrl: string) {
   return json({ url: link.url });
 }
 
+// Captured rentals that never got a payout row (closed before payouts existed, or the payout
+// step failed before writing anything). Creates the missing rows so they can be sent.
+// Only payments this Stripe key can read are back-filled: a test-mode payment never turns
+// into a live transfer.
+async function backfillPayouts(ownerId: string) {
+  const { data: rows } = await admin.from('bookings')
+    .select('id, owner_id, total, damage_charge, payment_intent_id, payouts(booking_id)')
+    .eq('owner_id', ownerId).eq('status', 'completed').eq('payment_status', 'captured')
+    .not('payment_intent_id', 'is', null);
+  let added = 0;
+  for (const b of rows ?? []) {
+    const has = Array.isArray(b.payouts) ? b.payouts.length > 0 : !!b.payouts;
+    if (has) continue;
+    const pi = await stripe('GET', `payment_intents/${b.payment_intent_id}`).catch(() => null);
+    if (!pi || pi.status !== 'succeeded') continue;
+    const chargeId = typeof pi.latest_charge === 'string' ? pi.latest_charge : pi.latest_charge?.id ?? null;
+    const { error } = await admin.from('payouts').upsert(
+      { booking_id: b.id, owner_id: b.owner_id, amount: Number(b.total) + Number(b.damage_charge || 0), charge_id: chargeId },
+      { onConflict: 'booking_id', ignoreDuplicates: true });
+    if (!error) added++;
+  }
+  return added;
+}
+
 async function connectStatus(user: any) {
   const acc = await refreshAccount(user.id);
   if (!acc) return json({ status: 'none' });
+  await backfillPayouts(user.id).catch((err) => console.error('backfill', err));
   let sent = 0;
   if (acc.status === 'active') {
     const { data: waiting } = await admin.from('payouts').select('*').eq('owner_id', user.id).in('status', ['waiting', 'failed']);
