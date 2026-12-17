@@ -1,7 +1,7 @@
 // Small service worker: keeps the app shell available and makes the app installable.
 // Data from Supabase is never cached here.
-const CACHE = 'shareshelf-shell-v32';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'i18n.js', 'agreement.js', 'pilot.js', 'geo.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'shareshelf-shell-v33';
+const SHELL = ['./', 'index.html', 'app.css', 'skin.css', 'app.js', 'i18n.js', 'agreement.js', 'pilot.js', 'geo.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
