@@ -1,6 +1,6 @@
 // Distance to items. The renter's position stays on this device and is never sent anywhere.
 // Items carry only the centre of a ~500 m square (see supabase/014_item_area.sql).
-import { t, locale } from './i18n.js?v=35';
+import { t, locale } from './i18n.js?v=36';
 
 let pos = null; // renter's position, in memory only
 export const myPos = () => pos;
@@ -47,17 +47,31 @@ export async function restore() {
   } catch { return false; }
 }
 
+// Rough centres of Tallinn districts. An item without its own place on the map is
+// measured to the centre of its district, so "Nearby" still gives an idea of distance.
+const DISTRICT_CENTRES = {
+  'Kesklinn': [59.4370, 24.7536], 'Põhja-Tallinn': [59.4500, 24.7100], 'Kristiine': [59.4250, 24.7150],
+  'Mustamäe': [59.4040, 24.6900], 'Haabersti': [59.4280, 24.6400], 'Nõmme': [59.3800, 24.6800],
+  'Lasnamäe': [59.4330, 24.8400], 'Pirita': [59.4700, 24.8300],
+};
+const placeOf = (item) => item.area_lat != null && item.area_lng != null ? [item.area_lat, item.area_lng, true] : DISTRICT_CENTRES[item.district] ? [...DISTRICT_CENTRES[item.district], false] : null;
+const km = (a, b) => {
+  const rad = Math.PI / 180;
+  const h = Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
 // Kilometres in a straight line, or null when either place is unknown.
 export function distanceKm(item) {
-  if (!pos || item.area_lat == null || item.area_lng == null) return null;
-  const rad = Math.PI / 180;
-  const a = Math.sin((item.area_lat - pos.lat) * rad / 2) ** 2
-    + Math.cos(pos.lat * rad) * Math.cos(item.area_lat * rad) * Math.sin((item.area_lng - pos.lng) * rad / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(a));
+  const p = placeOf(item);
+  if (!pos || !p) return null;
+  return km([pos.lat, pos.lng], p);
 }
+// "less than 1 km" only when the owner marked the place; a district centre gives whole kilometres.
 export function distanceText(item) {
-  const km = distanceKm(item);
-  if (km === null) return '';
-  if (km < 1) return t('less than 1 km');
-  return t('≈ {n} km', { n: new Intl.NumberFormat(locale()).format(km < 10 ? Math.round(km * 2) / 2 : Math.round(km)) });
+  const d = distanceKm(item);
+  if (d === null) return '';
+  const exact = placeOf(item)[2];
+  if (exact && d < 1) return t('less than 1 km');
+  const n = exact ? (d < 10 ? Math.round(d * 2) / 2 : Math.round(d)) : Math.max(1, Math.round(d));
+  return t('≈ {n} km', { n: new Intl.NumberFormat(locale()).format(n) });
 }

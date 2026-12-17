@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=35';
-import { agreementHtml } from './agreement.js?v=35';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=35';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=35';
+import { t, getLang, setLang, locale } from './i18n.js?v=36';
+import { agreementHtml } from './agreement.js?v=36';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=36';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=36';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
 const APP_VERSION = '2026-12-15.1';
@@ -547,7 +547,7 @@ async function renderHome() {
       (!q || [i.title, i.tr_en, i.tr_et, i.tr_ru, i.category, t(i.category), i.district].join(' ').toLowerCase().includes(q)));
     const why = document.getElementById('near-why');
     if (why) {
-      const placed = data.some((i) => i.owner_id !== me.id && i.area_lat != null);
+      const placed = data.some((i) => i.owner_id !== me.id && distanceKm(i) != null);
       why.hidden = !myPos() || (placed && !farAway());
       why.textContent = !myPos() ? '' : !placed ? t('Location is on. Distances will appear as soon as owners add a place to their items.') : t('You seem to be far from Tallinn, so the distances are large.');
     }
@@ -564,7 +564,7 @@ async function renderHome() {
     el.outerHTML = `<div id="list" class="items">${list.map((i) => `
       <a class="item-card" href="#/item/${i.id}">
         <div class="thumb">${urlOf[i.photo_paths[0]] ? `<img src="${urlOf[i.photo_paths[0]]}" alt="" loading="lazy">` : esc(t(i.category))}</div>
-        <div class="body"><span class="title">${esc((i.owner_id !== me.id && i['tr_' + getLang()]) || i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) }).replace(/ \/ (.+)$/, ' <small>/ $1</small>')}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : distanceText(i) ? ' · ' + distanceText(i) : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
+        <div class="body"><span class="title">${esc((i.owner_id !== me.id && i['tr_' + getLang()]) || i.title)}</span><span class="price">${t('{price} / day', { price: eur(i.price_per_day) }).replace(/ \/ (.+)$/, ' <small>/ $1</small>')}</span><span class="meta">${esc(i.district)}${i.owner_id === me.id ? ' · ' + t('yours') : distanceText(i) ? ' · <span class="km">' + distanceText(i) + '</span>' : ''}${i.profiles?.verified_at ? ' · ✓' : ''}</span></div>
       </a>`).join('')}</div>`;
   };
   draw();

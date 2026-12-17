@@ -154,3 +154,5 @@
 [data-skin] .earn-sum{flex:none;font-variant-numeric:tabular-nums}
 [data-skin] .earn-row.warn .meta{color:var(--danger)}
 [data-skin] .earn-row.ok .earn-sum{color:var(--brand-text)}
+/* distance next to the district: stands out once "Nearby" is on */
+[data-skin] .item-card .meta .km{color:var(--ink);font-weight:600}
