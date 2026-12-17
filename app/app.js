@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=37';
-import { agreementHtml } from './agreement.js?v=37';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=37';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=37';
+import { t, getLang, setLang, locale } from './i18n.js?v=38';
+import { agreementHtml } from './agreement.js?v=38';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=38';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=38';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
 const APP_VERSION = '2026-12-15.1';
