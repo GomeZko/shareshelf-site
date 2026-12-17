@@ -60,8 +60,9 @@ function form(obj: Record<string, unknown>, prefix = '', out = new URLSearchPara
   }
   return out;
 }
-async function stripe(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, idempotencyKey?: string) {
-  const headers: Record<string, string> = { Authorization: `Bearer ${STRIPE_KEY}`, 'Stripe-Version': STRIPE_VERSION };
+async function stripe(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, idempotencyKey?: string, opts: { account?: string; version?: string } = {}) {
+  const headers: Record<string, string> = { Authorization: `Bearer ${STRIPE_KEY}`, 'Stripe-Version': opts.version ?? STRIPE_VERSION };
+  if (opts.account) headers['Stripe-Account'] = opts.account;
   if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
   const r = await fetch(`https://api.stripe.com/v1/${path}`, { method, headers, body: body ? form(body) : undefined });
@@ -300,9 +301,25 @@ async function backfillPayouts(ownerId: string) {
   return added;
 }
 
+// Daily automatic payouts with the shortest delay Stripe allows for the account
+// (Balance Settings API, https://docs.stripe.com/connect/manage-payout-schedule). Set once per
+// account; payout_accounts.daily_payouts (019) remembers it. Needs "Balance settings: write"
+// on the restricted key. A failure only means the account keeps Stripe's default schedule.
+async function dailyPayouts(acc: any) {
+  if (!acc || acc.status !== 'active' || acc.daily_payouts) return;
+  try {
+    await stripe('POST', 'balance_settings', { payments: { payouts: { schedule: { interval: 'daily' } } } },
+      `daily-${acc.stripe_account_id}`, { account: acc.stripe_account_id, version: STRIPE_V2_VERSION });
+    await admin.from('payout_accounts').update({ daily_payouts: true }).eq('user_id', acc.user_id);
+  } catch (err) {
+    console.error('balance_settings', acc.stripe_account_id, err);
+  }
+}
+
 async function connectStatus(user: any) {
   const acc = await refreshAccount(user.id);
   if (!acc) return json({ status: 'none' });
+  await dailyPayouts(acc);
   await backfillPayouts(user.id).catch((err) => console.error('backfill', err));
   let sent = 0;
   if (acc.status === 'active') {

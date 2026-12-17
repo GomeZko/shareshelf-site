@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=34';
-import { agreementHtml } from './agreement.js?v=34';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=34';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=34';
+import { t, getLang, setLang, locale } from './i18n.js?v=35';
+import { agreementHtml } from './agreement.js?v=35';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway } from './geo.js?v=35';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=35';
 
 // Keep in step with version.txt: open tabs compare the two and offer to reload.
 const APP_VERSION = '2026-12-15.1';
@@ -1293,14 +1293,39 @@ async function onPayoutsAction(e) {
   } catch (err) { busy(btn, false); fail(err); }
 }
 
+// "Your earnings": one row per paid rental of the owner and where its money is now.
+// Built from our own tables only; exact bank dates live in the owner's Stripe dashboard.
+function earningsCard(rows, acc) {
+  if (!rows.length) return '';
+  let sent = 0, coming = 0;
+  const line = (b) => {
+    const po = Array.isArray(b.payouts) ? b.payouts[0] : b.payouts;
+    const amount = po ? Number(po.amount) : Number(b.total) + Number(b.damage_charge || 0);
+    let state, tone = '';
+    if (b.payment_status === 'authorized') { state = t('After the return check'); coming += amount; }
+    else if (po?.status === 'sent') { state = po.transfer_id === 'cash' ? t('Paid in cash') : t('Sent {date} · on its way to your bank', { date: fmtDate(String(po.sent_at).slice(0, 10)) }); tone = 'ok'; sent += amount; }
+    else if (po?.status === 'failed') { state = t('Not sent yet. We try again when you open your Profile.'); tone = 'warn'; coming += amount; }
+    else { state = acc?.status === 'active' ? t('Being sent') : t('Waiting: verify with Stripe to receive it'); tone = acc?.status === 'active' ? '' : 'warn'; coming += amount; }
+    const title = b.items?.title || t('Item');
+    return `<li class="earn-row ${tone}"><div><b>${esc(title)}</b><span class="meta">${fmtDate(b.start_date)}${b.end_date !== b.start_date ? ' – ' + fmtDate(b.end_date) : ''} · ${state}</span></div><b class="earn-sum">${eur(amount)}</b></li>`;
+  };
+  const list = rows.map(line).join('');
+  return `<section class="card stack" id="earnings"><h2>${t('Your earnings')}</h2>
+    <div class="earn-tot"><div><span class="meta">${t('Sent to you')}</span><b>${eur(sent)}</b></div><div><span class="meta">${t('On the way')}</span><b>${eur(coming)}</b></div></div>
+    <ul class="earn-list">${list}</ul>
+    <p class="meta">${t('Stripe pays into your bank every day; the first payout can take up to 2 weeks. Exact dates are in Stripe.')}</p></section>`;
+}
+
 async function renderMe() {
-  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }, { count: invited }] = await Promise.all([
+  const [{ data: items, error }, { data: revs }, { data: acc }, { data: pend }, { data: team }, { count: invited }, { data: earned }] = await Promise.all([
     sb.from('items').select('id,title,price_per_day,is_active,photo_paths,renewed_at,auto_hidden_at,area_lat').eq('owner_id', me.id).eq('archived', false).order('created_at', { ascending: false }),
     sb.from('reviews').select('rating').eq('reviewee_id', me.id),
     sb.from('payout_accounts').select('status').eq('user_id', me.id).maybeSingle(),
     sb.from('payouts').select('amount').eq('owner_id', me.id).in('status', ['waiting', 'failed']),
     sb.from('team_members').select('user_id').eq('user_id', me.id).maybeSingle(),
     sb.from('profiles').select('id', { count: 'exact', head: true }).eq('referred_by', me.id),
+    sb.from('bookings').select('id,start_date,end_date,payment_status,total,damage_charge,items(title),payouts(status,amount,sent_at,transfer_id)')
+      .eq('owner_id', me.id).in('payment_status', ['authorized', 'captured']).order('start_date', { ascending: false }).limit(30),
   ]);
   const waiting = (pend || []).reduce((s, p) => s + Number(p.amount), 0);
   if (error) throw error;
@@ -1315,6 +1340,7 @@ async function renderMe() {
       <button class="btn secondary" id="ps">${t('Save profile')}</button>
     </form>
     ${payoutsCard(acc, waiting)}
+    ${earningsCard(earned || [], acc)}
     <section class="card stack" id="invite"><h2>${t('Invite friends')}</h2>
       <p class="muted small">${t('Every neighbour who joins makes the catalogue bigger. Send your link to your building chat, class or friends.')}${invited ? ' <b>' + t('{n} joined with your link.', { n: invited }) + '</b>' : ''}</p>
       <button class="btn" id="inv-go">${t('Share your invite link')}</button></section>
