@@ -384,6 +384,10 @@ const ET = {
   "Show original": "Näita originaali",
   "Show translation": "Näita tõlget",
   "Write in any language. People who use the app in another language see an automatic translation.": "Kirjuta mis tahes keeles. Teist keelt kasutavad inimesed näevad automaatset tõlget.",
+  "Add ShareShelf to your home screen to open it like an app.": "Lisa ShareShelf avaekraanile, et avada see nagu rakendus.",
+  "Add ShareShelf to your home screen: tap Share {icon} and then “Add to Home Screen”.": "Lisa ShareShelf kodukuvale: vajuta Jaga {icon} ja seejärel „Lisa kodukuvale”.",
+  "Add ShareShelf to your home screen: open the browser menu ⋮ and choose “Add to Home screen” or “Install app”.": "Lisa ShareShelf avaekraanile: ava brauseri menüü ⋮ ja vali „Lisa avaekraanile” või „Installi rakendus”.",
+  "Add": "Lisa",
 };
 
 const RU = {
@@ -752,6 +756,10 @@ const RU = {
   "Show original": "Показать оригинал",
   "Show translation": "Показать перевод",
   "Write in any language. People who use the app in another language see an automatic translation.": "Пишите на любом языке. Те, у кого приложение на другом языке, увидят автоматический перевод.",
+  "Add ShareShelf to your home screen to open it like an app.": "Добавьте ShareShelf на главный экран, чтобы открывать его как приложение.",
+  "Add ShareShelf to your home screen: tap Share {icon} and then “Add to Home Screen”.": "Добавьте ShareShelf на экран «Домой»: нажмите «Поделиться» {icon}, затем «На экран „Домой“».",
+  "Add ShareShelf to your home screen: open the browser menu ⋮ and choose “Add to Home screen” or “Install app”.": "Добавьте ShareShelf на главный экран: откройте меню браузера ⋮ и выберите «Добавить на главный экран» или «Установить приложение».",
+  "Add": "Добавить",
 };
 
 const DICT = { et: ET, ru: RU };

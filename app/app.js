@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=39';
-import { agreementHtml } from './agreement.js?v=39';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=39';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=39';
+import { t, getLang, setLang, locale } from './i18n.js?v=40';
+import { agreementHtml } from './agreement.js?v=40';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=40';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=40';
 
 // The ?v= this file was loaded with. version.txt holds the same number for the live release;
 // open tabs compare the two and offer to reload.
@@ -519,6 +519,42 @@ async function renderPilot() {
 // Tips for new features, each shown until it is closed or used.
 const seenTip = (id) => { try { return localStorage.getItem('ss-tip-' + id) === '1'; } catch { return true; } };
 const markTip = (id) => { try { localStorage.setItem('ss-tip-' + id, '1'); } catch { /* private mode */ } };
+
+// "Add to home screen" hint for phones that opened the app in the browser.
+// Android/Chrome gives an install prompt we can trigger; iPhone needs the Share menu.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); installPrompt = e;
+  const tip = document.getElementById('tip-home');
+  if (tip && !tip.querySelector('[data-install]')) tip.outerHTML = homeTipHtml();
+  wireHomeTip();
+});
+window.addEventListener('appinstalled', () => { markTip('home'); document.getElementById('tip-home')?.remove(); });
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const isInstalled = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const SHARE_ICON = '<svg class="ios-share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>';
+function homeTipHtml() {
+  const text = installPrompt
+    ? t('Add ShareShelf to your home screen to open it like an app.')
+    : isIOS
+      ? t('Add ShareShelf to your home screen: tap Share {icon} and then “Add to Home Screen”.', { icon: SHARE_ICON })
+      : t('Add ShareShelf to your home screen: open the browser menu ⋮ and choose “Add to Home screen” or “Install app”.');
+  return `<p class="note tip" id="tip-home"><span>${text}</span>${installPrompt ? `<button class="btn small" data-install>${t('Add')}</button>` : ''}<button class="link" data-close aria-label="${t('Close')}">✕</button></p>`;
+}
+const showHomeTip = () => (isIOS || isAndroid || installPrompt) && !isInstalled() && !seenTip('home');
+function wireHomeTip() {
+  const tip = document.getElementById('tip-home');
+  if (!tip) return;
+  tip.querySelector('[data-close]')?.addEventListener('click', () => { markTip('home'); tip.remove(); });
+  tip.querySelector('[data-install]')?.addEventListener('click', async () => {
+    const p = installPrompt; if (!p) return;
+    installPrompt = null; p.prompt();
+    const { outcome } = await p.userChoice.catch(() => ({}));
+    if (outcome === 'accepted') { markTip('home'); tip.remove(); }
+  });
+}
 let homeFilter = { q: '', cat: 'All' };
 async function renderHome() {
   setView(`
@@ -528,7 +564,7 @@ async function renderHome() {
       <div class="search"><input id="q" type="search" placeholder="${t('Search drills, tents, cameras…')}" aria-label="${t('Search')}" value="${esc(homeFilter.q)}"></div>
       <div class="chips" id="cats"><button class="chip sort" id="near" aria-pressed="${!!myPos()}" title="${t('Nearest first')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>${t('Nearby')}</span></button><span class="sep" aria-hidden="true"></span>${['All', ...CATEGORIES].map((c) => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${c === homeFilter.cat}">${esc(t(c))}</button>`).join('')}</div>
       <p class="muted small" id="near-why" hidden></p>
-      ${seenTip('near') || myPos() ? '' : `<p class="note tip" id="tip-near"><span>${t('New: see how far each item is from you. Tap “Nearby”.')}</span><button class="link" aria-label="${t('Close')}">✕</button></p>`}
+      ${seenTip('near') || myPos() ? (showHomeTip() ? homeTipHtml() : '') : `<p class="note tip" id="tip-near"><span>${t('New: see how far each item is from you. Tap “Nearby”.')}</span><button class="link" aria-label="${t('Close')}">✕</button></p>`}
     </div>
     <div id="list" class="items" aria-busy="true">${'<div class="item-card skel-card" aria-hidden="true"><div class="thumb skel"></div><div class="body"><span class="skel line"></span><span class="skel line short"></span></div></div>'.repeat(4)}</div>
     <section id="wanted" class="stack"></section>`);
@@ -573,6 +609,7 @@ async function renderHome() {
   if (!near) return; // left the page while loading
   const closeTip = () => { markTip('near'); document.getElementById('tip-near')?.remove(); };
   document.querySelector('#tip-near button')?.addEventListener('click', closeTip);
+  wireHomeTip();
   const drawNear = () => { near.setAttribute('aria-pressed', String(!!myPos())); draw(); };
   restore(profile?.district).then((ok) => { if (ok && near.isConnected) drawNear(); });
   near.addEventListener('click', async () => {

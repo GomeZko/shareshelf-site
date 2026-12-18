@@ -160,3 +160,8 @@
 /* toasts: compact, above the bottom bar, never over half the catalogue */
 [data-skin] .toast{width:max-content;max-width:min(440px,calc(100% - 32px));padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.35;font-weight:500;text-align:left}
 [data-skin] .toast.error{background:var(--ink);color:var(--bg);border-left:4px solid var(--coral)}
+/* "Add to home screen" hint */
+#tip-home{align-items:center}
+#tip-home > span{flex:1}
+#tip-home .btn.small{flex:none;padding:6px 14px;min-height:32px;font-size:14px}
+#tip-home .ios-share{width:17px;height:17px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
