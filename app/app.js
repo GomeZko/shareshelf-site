@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=40';
-import { agreementHtml } from './agreement.js?v=40';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=40';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=40';
+import { t, getLang, setLang, locale } from './i18n.js?v=41';
+import { agreementHtml } from './agreement.js?v=41';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=41';
+import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=41';
 
 // The ?v= this file was loaded with. version.txt holds the same number for the live release;
 // open tabs compare the two and offer to reload.
@@ -950,7 +950,7 @@ function bookingCard(b, urlOf, reviewed) {
       hint += po.status === 'sent'
         ? `<p class="muted small">${t('Your share, {sum}, is on its way to your bank account. Stripe sends it automatically: the first payout can take up to 2 weeks, later ones usually a few days.', { sum: eur(po.amount) })}</p>`
         : po.status === 'failed'
-          ? `<p class="muted small">${t('Your share, {sum}, could not be sent yet. We try again when you open your Profile. If it does not arrive, write to hello@shareshelf.ee.', { sum: eur(po.amount) })}</p>`
+          ? `<p class="muted small">${t('Your share, {sum}, could not be sent yet. We try again when you open your Profile. If it does not arrive, write to support@shareshelf.ee.', { sum: eur(po.amount) })}</p>`
           : `<p class="muted small">${t('Your share, {sum}, is waiting for you. <a href="#/me">Set up payouts</a> to receive it.', { sum: eur(po.amount) })}</p>`;
     }
   }

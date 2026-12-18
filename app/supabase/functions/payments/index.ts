@@ -201,7 +201,7 @@ async function settle(b: any, user: any, damage: number) {
   } catch (err) {
     // Usually the hold expired. Nothing was charged; the team settles this one by hand.
     await admin.from('bookings').update({ payment_status: 'failed' }).eq('id', b.id);
-    return json({ error: `The card hold could not be charged (${(err as Error).message}). Please contact hello@shareshelf.ee.` }, 402);
+    return json({ error: `The card hold could not be charged (${(err as Error).message}). Please contact support@shareshelf.ee.` }, 402);
   }
 }
 

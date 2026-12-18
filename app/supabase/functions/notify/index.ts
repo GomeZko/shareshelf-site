@@ -120,16 +120,16 @@ async function recipient(userId: string) {
 
 function layout(lang: Lang, heading: string, lines: string[], cta: string, link: string) {
   const footer = tr(lang, 'footer');
-  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#F1EDFF;font-family:Arial,sans-serif;color:#160F33">
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#F6F4EF;font-family:Arial,sans-serif;color:#1D1C1A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
-<tr><td style="padding:20px 24px;background:#5B2EFF;border-radius:16px 16px 0 0;color:#FFD23F;font-size:20px;font-weight:bold">ShareShelf</td></tr>
+<tr><td style="padding:20px 24px;background:#1F5C46;border-radius:16px 16px 0 0;color:#FFFFFF;font-size:20px;font-weight:bold">ShareShelf</td></tr>
 <tr><td style="padding:24px">
 <h1 style="margin:0 0 12px;font-size:22px">${esc(heading)}</h1>
 ${lines.map((l) => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5">${l}</p>`).join('')}
-<p style="margin:20px 0 4px"><a href="${link}" style="display:inline-block;background:#5B2EFF;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">${esc(cta)}</a></p>
+<p style="margin:20px 0 4px"><a href="${link}" style="display:inline-block;background:#1F5C46;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:999px">${esc(cta)}</a></p>
 </td></tr>
-<tr><td style="padding:16px 24px;font-size:12px;color:#6E6890;border-top:1px solid #E2DDF3">${esc(footer)}<br>ShareShelf · Tallinn, Estonia · hello@shareshelf.ee</td></tr>
+<tr><td style="padding:16px 24px;font-size:12px;color:#6B675F;border-top:1px solid #E3DFD6">${esc(footer)}<br>ShareShelf · Tallinn, Estonia · support@shareshelf.ee</td></tr>
 </table></td></tr></table></body></html>`;
   const text = `${heading}\n\n${lines.map((l) => l.replace(/<[^>]+>/g, '')).join('\n')}\n\n${cta}: ${link}\n\n${footer}`;
   return { html, text };
@@ -140,7 +140,7 @@ async function send(to: string, subject: string, body: { html: string; text: str
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html: body.html, text: body.text, reply_to: 'hello@shareshelf.ee' }),
+    body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html: body.html, text: body.text, reply_to: 'support@shareshelf.ee' }),
   });
   if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
   return { sent: true };
