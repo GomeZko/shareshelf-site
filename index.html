@@ -774,17 +774,20 @@ h3{font-weight:600}
     <div class="head rv">
       <span class="eyebrow" data-i18n="faq.eyebrow">FAQ</span>
       <h2 data-i18n="faq.h2">Questions</h2>
-      <p data-i18n="faq.p">Something else on your mind? Tell us in the survey.</p>
+      <p data-i18n="faq.p">Something else on your mind? Write to <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>.</p>
     </div>
     <div class="faq-list rv">
-      <details open><summary data-i18n="faq.q1">How much does it cost?</summary><p class="ans" data-i18n="faq.a1">The owner sets the daily price. ShareShelf adds a small service fee to each rental. Joining and listing items is free.</p></details>
-      <details><summary data-i18n="faq.q2">What if the item gets damaged?</summary><p class="ans" data-i18n="faq.a2">Both sides check the item at handover and return. Small damage is covered by the deposit. In bigger cases, our team helps both sides agree on a fair solution.</p></details>
-      <details><summary data-i18n="faq.q3">How does the deposit work?</summary><p class="ans" data-i18n="faq.a3">The deposit is held when you book and released after the owner confirms the item came back in good condition.</p></details>
+      <details open><summary data-i18n="faq.q1">How much does it cost?</summary><p class="ans" data-i18n="faq.a1">The owner sets the daily price. The renter pays a 12.5% service fee on top. Signing up and listing items is free, and owners keep the full daily price.</p></details>
+      <details><summary data-i18n="faq.q2">What if the item gets damaged?</summary><p class="ans" data-i18n="faq.a2">Both sides check the item at handover and return. If something is damaged, the owner can charge the repair from the deposit. If you can’t agree, write to support@shareshelf.ee and we help find a fair solution.</p></details>
+      <details><summary data-i18n="faq.q3">How does the deposit work?</summary><p class="ans" data-i18n="faq.a3">The deposit is only held on your card, not charged. It is released as soon as the owner confirms the item came back in good condition.</p></details>
       <details><summary data-i18n="faq.q4">Who can rent and lend?</summary><p class="ans" data-i18n="faq.a4">Anyone aged 18 or over who confirms their identity. Verified users and two-way ratings keep the community safe.</p></details>
       <details><summary data-i18n="faq.q5">What can I list?</summary><p class="ans" data-i18n="faq.a5">Everyday items worth up to €500: tools, camping and sports gear, cameras, party equipment and more. Unsafe or illegal items are not allowed.</p></details>
       <details><summary data-i18n="faq.q6">How do pickup and return work?</summary><p class="ans" data-i18n="faq.a6">Agree on a time and place in the chat, meet the owner and check the item together. At return, the owner taps “Accepted” to close the rental.</p></details>
-      <details><summary data-i18n="faq.q7">When and where does ShareShelf launch?</summary><p class="ans" data-i18n="faq.a7">We start with a pilot in Tallinn. Join the waitlist to get an invite as soon as your area opens.</p></details>
+      <details><summary data-i18n="faq.q7">Where does ShareShelf work?</summary><p class="ans" data-i18n="faq.a7">The pilot is running in Tallinn now. Open the app, list an item or ask for the one you need.</p></details>
       <details><summary data-i18n="faq.q8">Is there an app?</summary><p class="ans" data-i18n="faq.a8">Yes. Open <a href="app/">shareshelf.ee/app</a> on your phone. It runs in the browser, so there's nothing to install, and you can add it to your home screen.</p></details>
+      <details><summary data-i18n="faq.q9">When do owners get paid?</summary><p class="ans" data-i18n="faq.a9">After the return check. Your share goes to your bank account through Stripe: connect it once in your Profile. The first payout can take up to 2 weeks, later ones usually arrive in a few days.</p></details>
+      <details><summary data-i18n="faq.q10">Is paying by card safe?</summary><p class="ans" data-i18n="faq.a10">Payments go through Stripe. ShareShelf never sees or stores your card number. The rent is charged only after the item is returned; until then the amount is just held on your card.</p></details>
+      <details><summary data-i18n="faq.q11">How do I contact you?</summary><p class="ans" data-i18n="faq.a11">Write to <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>. We reply within 2 working days.</p></details>
     </div>
   </div>
 </section>
@@ -816,6 +819,13 @@ h3{font-weight:600}
   const root = document.documentElement;
   const $ = id => document.getElementById(id);
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  /* ---------- campaign source (?src=fb-groups): first one wins, the app saves it at sign-up ---------- */
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const v = (q.get('src') || q.get('utm_source') || '').toLowerCase().trim();
+    if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(v) && !store('ss-src')) store('ss-src', v);
+  })();
 
   /* ---------- share ---------- */
   const SHARE_URL = 'https://shareshelf.ee/';
@@ -907,15 +917,18 @@ h3{font-weight:600}
       'team.eyebrow':'Meeskond','team.h2':'Kes me oleme',
       'team.p':'Õpime Eesti Ettevõtluskõrgkoolis Mainor ja osaleme SFF START programmis.',
       'team.r1':'Tooteomanik, backend','team.r2':'UX/UI disain','team.r3':'Frontend-arendus','team.r4':'Turundus, kasutajauuringud',
-      'faq.eyebrow':'KKK','faq.h2':'Küsimused','faq.p':'Midagi muud mõttes? Kirjuta meile küsitluses.',
-      'faq.q1':'Kui palju see maksab?','faq.a1':'Päevahinna määrab omanik. ShareShelf lisab igale rendile väikese teenustasu. Liitumine ja asjade lisamine on tasuta.',
-      'faq.q2':'Mis saab, kui asi saab kahjustada?','faq.a2':'Mõlemad pooled kontrollivad asja üleandmisel ja tagastamisel. Väiksemad kahjud kaetakse tagatisrahast. Suuremate juhtumite korral aitab meie meeskond pooltel õiglases lahenduses kokku leppida.',
-      'faq.q3':'Kuidas tagatisraha toimib?','faq.a3':'Tagatisraha hoitakse broneerimisel kinni ja vabastatakse, kui omanik on kinnitanud, et asi tuli tagasi heas korras.',
+      'faq.eyebrow':'KKK','faq.h2':'Küsimused','faq.p':'Midagi muud mõttes? Kirjuta aadressil <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>.',
+      'faq.q1':'Kui palju see maksab?','faq.a1':'Päevahinna määrab omanik. Rentija maksab lisaks 12,5% teenustasu. Liitumine ja asjade lisamine on tasuta ning omanik saab kogu päevahinna.',
+      'faq.q2':'Mis saab, kui asi saab kahjustada?','faq.a2':'Mõlemad pooled kontrollivad asja üleandmisel ja tagastamisel. Kui asi on kahjustatud, saab omanik remondikulu tagatisrahast maha arvata. Kui kokkuleppele ei jõua, kirjuta support@shareshelf.ee ja aitame leida õiglase lahenduse.',
+      'faq.q3':'Kuidas tagatisraha toimib?','faq.a3':'Tagatisraha ainult broneeritakse kaardil, seda ei võeta maha. See vabastatakse kohe, kui omanik kinnitab, et asi tuli tagasi heas korras.',
       'faq.q4':'Kes saab rentida ja välja laenata?','faq.a4':'Iga vähemalt 18-aastane, kes kinnitab oma isiku. Kinnitatud kasutajad ja vastastikused hinnangud hoiavad kogukonna turvalisena.',
       'faq.q5':'Mida saan välja panna?','faq.a5':'Igapäevased asjad väärtusega kuni 500 €: tööriistad, matka- ja spordivarustus, kaamerad, peotehnika ja muu. Ohtlikud või ebaseaduslikud asjad ei ole lubatud.',
       'faq.q6':'Kuidas toimub üleandmine ja tagastamine?','faq.a6':'Lepite vestluses kokku aja ja koha, kohtute omanikuga ja kontrollite asja koos. Tagastamisel vajutab omanik „Vastu võetud“ ja rent lõpeb.',
-      'faq.q7':'Millal ja kus ShareShelf käivitub?','faq.a7':'Pilootprojekt käib juba Tallinnas. Ava rakendus, lisa ese või küsi seda, mida vajad.',
+      'faq.q7':'Kus ShareShelf töötab?','faq.a7':'Pilootprojekt käib juba Tallinnas. Ava rakendus, lisa ese või küsi seda, mida vajad.',
       'faq.q8':'Kas rakendus on olemas?','faq.a8':'Jah. Ava telefonis <a href="app/">shareshelf.ee/app</a>. See töötab brauseris, nii et midagi pole vaja installida, ja selle saab lisada avakuvale.',
+      'faq.q9':'Millal omanik raha saab?','faq.a9':'Pärast tagastuse kontrolli. Sinu osa läheb Stripe’i kaudu sinu pangakontole: ühenda see üks kord profiilis. Esimene väljamakse võib võtta kuni 2 nädalat, järgmised jõuavad tavaliselt mõne päevaga.',
+      'faq.q10':'Kas kaardiga maksmine on turvaline?','faq.a10':'Maksed käivad Stripe’i kaudu. ShareShelf ei näe ega salvesta sinu kaardinumbrit. Renditasu võetakse alles pärast asja tagastamist, seni on summa kaardil ainult broneeritud.',
+      'faq.q11':'Kuidas teiega ühendust võtta?','faq.a11':'Kirjuta aadressil <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>. Vastame 2 tööpäeva jooksul.',
       'foot.h2':'Rendi. Kasuta.<br><em>Tagasta.</em>','foot.survey':'Aita ShareShelfi kujundada, vasta 3-minutilisele küsitlusele:',
       'foot.loc':'© ShareShelf · Tallinn, Eesti','foot.privacy':'Privaatsusteade','foot.terms':'Tingimused','foot.agreement':'Rendileping'
     },
@@ -980,15 +993,18 @@ h3{font-weight:600}
       'team.eyebrow':'Команда','team.h2':'Кто мы',
       'team.p':'Мы учимся в Эстонском предпринимательском университете прикладных наук (EUAS) и участвуем в программе SFF START.',
       'team.r1':'Владелец продукта, бэкенд','team.r2':'UX/UI-дизайн','team.r3':'Фронтенд-разработка','team.r4':'Маркетинг, исследования пользователей',
-      'faq.eyebrow':'Вопросы','faq.h2':'Вопросы','faq.p':'Есть другой вопрос? Напиши нам в опросе.',
-      'faq.q1':'Сколько это стоит?','faq.a1':'Цену за день устанавливает владелец. ShareShelf добавляет к каждой аренде небольшую комиссию. Регистрация и размещение вещей бесплатны.',
-      'faq.q2':'Что если вещь повредят?','faq.a2':'Обе стороны проверяют вещь при передаче и возврате. Мелкие повреждения покрываются залогом. В более серьёзных случаях наша команда помогает сторонам договориться о честном решении.',
-      'faq.q3':'Как работает залог?','faq.a3':'Залог удерживается при бронировании и возвращается, когда владелец подтвердит, что вещь вернулась в порядке.',
+      'faq.eyebrow':'Вопросы','faq.h2':'Вопросы','faq.p':'Есть другой вопрос? Напишите на <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>.',
+      'faq.q1':'Сколько это стоит?','faq.a1':'Цену за день устанавливает владелец. Арендатор дополнительно платит сервисный сбор 12,5%. Регистрация и размещение вещей бесплатны, а владелец получает всю цену аренды.',
+      'faq.q2':'Что если вещь повредят?','faq.a2':'Обе стороны проверяют вещь при передаче и возврате. Если вещь повреждена, владелец может удержать стоимость ремонта из залога. Если не получается договориться, напишите на support@shareshelf.ee, и мы поможем найти честное решение.',
+      'faq.q3':'Как работает залог?','faq.a3':'Залог только блокируется на карте, а не списывается. Блокировка снимается, как только владелец подтвердит, что вещь вернулась в порядке.',
       'faq.q4':'Кто может арендовать и сдавать?','faq.a4':'Любой человек от 18 лет, подтвердивший личность. Проверенные пользователи и взаимные оценки делают сообщество безопасным.',
       'faq.q5':'Что можно сдавать?','faq.a5':'Повседневные вещи стоимостью до 500 €: инструменты, туристическое и спортивное снаряжение, камеры, техника для вечеринок и другое. Опасные и запрещённые вещи сдавать нельзя.',
       'faq.q6':'Как проходит передача и возврат?','faq.a6':'Вы договариваетесь о времени и месте в чате, встречаетесь с владельцем и вместе проверяете вещь. При возврате владелец нажимает «Принято», и аренда закрывается.',
-      'faq.q7':'Когда и где запускается ShareShelf?','faq.a7':'Пилот уже работает в Таллинне. Открой приложение, сдай вещь или попроси ту, что нужна.',
+      'faq.q7':'Где работает ShareShelf?','faq.a7':'Пилот уже работает в Таллинне. Откройте приложение, сдайте вещь или попросите ту, что нужна.',
       'faq.q8':'Есть ли приложение?','faq.a8':'Да. Откройте на телефоне <a href="app/">shareshelf.ee/app</a>. Оно работает в браузере, ничего устанавливать не нужно, и его можно добавить на главный экран.',
+      'faq.q9':'Когда владелец получает деньги?','faq.a9':'После проверки при возврате. Ваша доля уходит на банковский счёт через Stripe: подключите его один раз в профиле. Первая выплата может идти до 2 недель, следующие обычно приходят за несколько дней.',
+      'faq.q10':'Безопасно ли платить картой?','faq.a10':'Платежи проходят через Stripe. ShareShelf не видит и не хранит номер вашей карты. Плата за аренду списывается только после возврата вещи, а до этого сумма лишь заблокирована на карте.',
+      'faq.q11':'Как с вами связаться?','faq.a11':'Напишите на <a href="mailto:support@shareshelf.ee">support@shareshelf.ee</a>. Мы отвечаем в течение 2 рабочих дней.',
       'foot.h2':'Арендуй. Пользуйся.<br><em>Верни.</em>','foot.survey':'Помоги сделать ShareShelf лучше — пройди опрос на 3 минуты:',
       'foot.loc':'© ShareShelf · Таллинн, Эстония','foot.privacy':'Конфиденциальность','foot.terms':'Условия','foot.agreement':'Договор аренды'
     }

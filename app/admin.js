@@ -4,8 +4,8 @@
 // accounts listed in public.team_members (see supabase/009_busy_dates_wanted_pilot.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang } from './i18n.js?v=41';
-import { statsHtml, mountTeamItems, mountWeekly } from './pilot.js?v=41';
+import { t, getLang, setLang } from './i18n.js?v=42';
+import { statsHtml, mountTeamItems, mountWeekly, mountSources } from './pilot.js?v=42';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'ss-team-auth', persistSession: true } });
 const view = document.getElementById('view');
@@ -50,6 +50,7 @@ async function renderDashboard() {
     <p class="muted stamp-time" id="when"></p>
     <button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button>
     <div id="weekly" class="stack"></div>
+    <div id="sources" class="stack"></div>
     <div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div>
     <section id="team-items" class="stack" style="margin-top:20px"></section>`;
   document.getElementById('out').onclick = async () => { await sb.auth.signOut(); renderLogin(); };
@@ -64,6 +65,7 @@ async function renderDashboard() {
     box.removeAttribute('aria-busy');
     box.innerHTML = statsHtml(data);
     const wk = document.getElementById('weekly'); if (wk) mountWeekly(sb, wk);
+    const so = document.getElementById('sources'); if (so) mountSources(sb, so);
     document.getElementById('when').textContent = t('Updated {time}. Refreshes every minute.', { time: new Date().toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' }) });
   };
   await load();

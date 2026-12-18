@@ -1,5 +1,5 @@
 // Pilot dashboard markup, shared by the app (#/pilot) and the team page (admin.html).
-import { t, locale } from './i18n.js?v=41';
+import { t, locale } from './i18n.js?v=42';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = (n) => '€' + Number(n).toFixed(Number(n) % 1 ? 2 : 0);
@@ -165,5 +165,43 @@ export async function mountWeekly(sb, box) {
     const rows = [cols.map(([k]) => k).join(','), ...w.weeks.map((r) => cols.map(([k]) => r[k] ?? '').join(','))];
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })), download: `shareshelf-pilot-weeks.csv` });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+}
+
+// Team-only: sign-ups by campaign link (supabase/020) and a maker for new links.
+const SOURCE_PRESETS = ['fb-groups', 'telegram', 'reddit', 'instagram', 'tiktok', 'linkedin', 'poster-mainor', 'poster-taltech', 'poster-tlu', 'friends'];
+export async function mountSources(sb, box) {
+  const { data, error } = await sb.rpc('pilot_sources');
+  if (!box.isConnected) return;
+  if (error) { box.innerHTML = /TEAM_ONLY/.test(error.message) ? '' : `<p class="muted small">${t('Sources are not available yet.')}</p>`; return; }
+  const n = (v) => new Intl.NumberFormat(locale()).format(v);
+  const link = (s) => `https://shareshelf.ee/?src=${s}`;
+  const rows = data.length ? data.map((r) => `<tr><td>${r.source === 'direct' ? t('No link (direct)') : `<code>${r.source}</code>`}</td><td>${n(r.signups)}</td><td>${n(r.listers)}</td><td>${n(r.requesters)}</td><td>${n(r.completed)}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="muted">${t('No sign-ups yet.')}</td></tr>`;
+  box.innerHTML = `
+    <section class="card stack"><h2>${t('Where people come from')}</h2>
+      <div class="table-wrap"><table class="wk"><thead><tr><th>${t('Source')}</th><th>${t('Sign-ups')}</th><th>${t('Listed an item')}</th><th>${t('Sent a request')}</th><th>${t('Completed')}</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+      <p class="meta">${t('Team accounts are not counted. A person counts once, under the first link they opened.')}</p>
+    </section>
+    <section class="card stack"><h2>${t('Campaign links')}</h2>
+      <p class="meta">${t('Use a different link for each place you post. Tap a link to copy it.')}</p>
+      <ul class="src-links">${SOURCE_PRESETS.map((s) => `<li><button class="link" data-copy="${link(s)}">${link(s)}</button></li>`).join('')}</ul>
+      <form class="src-make" id="src-make"><input name="name" placeholder="${t('e.g. poster-kristiine')}" aria-label="${t('Name for a new link')}" autocomplete="off" autocapitalize="none"><button class="btn secondary">${t('Make link')}</button></form>
+      <p class="meta" id="src-out" hidden></p>
+    </section>`;
+  const copy = async (url, btn) => {
+    try { await navigator.clipboard.writeText(url); } catch { prompt('', url); return; }
+    const old = btn.textContent; btn.textContent = t('Link copied.'); setTimeout(() => { btn.textContent = old; }, 1500);
+  };
+  box.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = () => copy(b.dataset.copy, b); });
+  box.querySelector('#src-make').onsubmit = (e) => {
+    e.preventDefault();
+    const v = e.target.name.value.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    const out = box.querySelector('#src-out');
+    if (!v) { out.hidden = true; return; }
+    out.hidden = false;
+    out.innerHTML = `<button class="link" data-copy="${link(v)}">${link(v)}</button>`;
+    const b = out.querySelector('button'); b.onclick = () => copy(link(v), b); copy(link(v), b);
   };
 }

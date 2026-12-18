@@ -388,6 +388,15 @@ const ET = {
   "Add ShareShelf to your home screen: tap Share {icon} and then “Add to Home Screen”.": "Lisa ShareShelf kodukuvale: vajuta Jaga {icon} ja seejärel „Lisa kodukuvale”.",
   "Add ShareShelf to your home screen: open the browser menu ⋮ and choose “Add to Home screen” or “Install app”.": "Lisa ShareShelf avaekraanile: ava brauseri menüü ⋮ ja vali „Lisa avaekraanile” või „Installi rakendus”.",
   "Add": "Lisa",
+  "Sources are not available yet.": "Allikad pole veel saadaval.",
+  "No link (direct)": "Ilma lingita (otse)",
+  "No sign-ups yet.": "Registreerumisi veel pole.",
+  "Where people come from": "Kust inimesed tulevad",
+  "Source": "Allikas", "Listed an item": "Lisas asja", "Sent a request": "Saatis päringu",
+  "Team accounts are not counted. A person counts once, under the first link they opened.": "Meeskonna kontosid ei arvestata. Inimene loetakse üks kord, esimese avatud lingi järgi.",
+  "Campaign links": "Kampaanialingid",
+  "Use a different link for each place you post. Tap a link to copy it.": "Kasuta igas postituse kohas eri linki. Kopeerimiseks vajuta lingile.",
+  "e.g. poster-kristiine": "nt poster-kristiine", "Name for a new link": "Uue lingi nimi", "Make link": "Loo link",
 };
 
 const RU = {
@@ -760,6 +769,15 @@ const RU = {
   "Add ShareShelf to your home screen: tap Share {icon} and then “Add to Home Screen”.": "Добавьте ShareShelf на экран «Домой»: нажмите «Поделиться» {icon}, затем «На экран „Домой“».",
   "Add ShareShelf to your home screen: open the browser menu ⋮ and choose “Add to Home screen” or “Install app”.": "Добавьте ShareShelf на главный экран: откройте меню браузера ⋮ и выберите «Добавить на главный экран» или «Установить приложение».",
   "Add": "Добавить",
+  "Sources are not available yet.": "Источники пока недоступны.",
+  "No link (direct)": "Без ссылки (напрямую)",
+  "No sign-ups yet.": "Регистраций пока нет.",
+  "Where people come from": "Откуда приходят люди",
+  "Source": "Источник", "Listed an item": "Выставил вещь", "Sent a request": "Отправил запрос",
+  "Team accounts are not counted. A person counts once, under the first link they opened.": "Аккаунты команды не учитываются. Человек считается один раз — по первой ссылке, которую открыл.",
+  "Campaign links": "Ссылки для рекламы",
+  "Use a different link for each place you post. Tap a link to copy it.": "Для каждого места публикации используйте свою ссылку. Нажмите на ссылку, чтобы скопировать.",
+  "e.g. poster-kristiine": "напр. poster-kristiine", "Name for a new link": "Название новой ссылки", "Make link": "Создать ссылку",
 };
 
 const DICT = { et: ET, ru: RU };

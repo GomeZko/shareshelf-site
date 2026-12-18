@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=41';
-import { agreementHtml } from './agreement.js?v=41';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=41';
-import { statsHtml, mountTeamItems, mountWeekly, reasonText } from './pilot.js?v=41';
+import { t, getLang, setLang, locale } from './i18n.js?v=42';
+import { agreementHtml } from './agreement.js?v=42';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=42';
+import { statsHtml, mountTeamItems, mountWeekly, mountSources, reasonText } from './pilot.js?v=42';
 
 // The ?v= this file was loaded with. version.txt holds the same number for the live release;
 // open tabs compare the two and offer to reload.
@@ -171,6 +171,21 @@ async function claimReferral() {
   let code = null;
   try { code = localStorage.getItem('ss-ref'); localStorage.removeItem('ss-ref'); } catch { return; }
   if (code && /^[0-9a-f]{8}$/.test(code) && !me.id.startsWith(code)) await sb.rpc('set_referrer', { p_code: code }).catch(() => {});
+}
+
+// Campaign links (?src=fb-groups): the first source this browser saw is saved once for a new account.
+// The landing page stores it under the same key. See supabase/020_sources.sql.
+const SRC_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+function rememberSource(src) {
+  const v = String(src).toLowerCase().trim();
+  try { if (SRC_RE.test(v) && !localStorage.getItem('ss-src')) localStorage.setItem('ss-src', v); } catch { /* private mode */ }
+}
+async function claimSource() {
+  let src = null;
+  try { src = localStorage.getItem('ss-src'); } catch { return; }
+  if (!src || !SRC_RE.test(src)) return;
+  const { error } = await sb.rpc('set_source', { p_src: src });
+  if (!error) { try { localStorage.removeItem('ss-src'); } catch { /* private mode */ } }
 }
 
 // Email notification: ask the notify Edge Function to email the other person. Never blocks the app.
@@ -505,8 +520,9 @@ async function renderWantedNew() {
 
 // ---------- pilot dashboard (team only) ----------
 async function renderPilot() {
-  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button><div id="weekly" class="stack"></div><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
+  setView(`<a class="link" href="#/me">${t('← Back')}</a><h1>${t('Pilot dashboard')}</h1><button class="btn secondary" style="align-self:flex-start" onclick="document.getElementById('team-items').scrollIntoView({behavior:'smooth'})">${t('All listings')} ↓</button><div id="weekly" class="stack"></div><div id="sources" class="stack"></div><div id="pilot" class="stack" aria-busy="true">${'<div class="card"><span class="skel line"></span></div>'.repeat(3)}</div><section id="team-items" class="stack" style="margin-top:20px"></section>`);
   mountWeekly(sb, document.getElementById('weekly'));
+  mountSources(sb, document.getElementById('sources'));
   const { data: s, error } = await sb.rpc('pilot_stats');
   const box = document.getElementById('pilot'); if (!box) return;
   if (error) { box.innerHTML = `<p class="muted">${t(/TEAM_ONLY/.test(error.message) ? 'This page is for the ShareShelf team.' : 'Something went wrong. Please try again.')}</p>`; return; }
@@ -1433,6 +1449,7 @@ async function loadProfile() {
   profile = data;
   saveLang();
   claimReferral();
+  claimSource().catch(() => {});
 }
 // Emails go out in the language the person uses the app in.
 function saveLang() {
@@ -1452,6 +1469,12 @@ async function start() {
   if (q.get('ref')) {
     try { localStorage.setItem('ss-ref', q.get('ref')); } catch { /* private mode */ }
     q.delete('ref');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  const src = q.get('src') || q.get('utm_source');
+  if (src) {
+    rememberSource(src);
+    q.delete('src'); q.delete('utm_source'); q.delete('utm_medium'); q.delete('utm_campaign');
     history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   }
   if (q.has('code') || q.has('error')) {
