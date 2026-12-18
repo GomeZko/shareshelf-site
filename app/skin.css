@@ -171,3 +171,26 @@
 [data-skin] .src-make{display:flex;gap:8px}
 [data-skin] .src-make input{flex:1;min-width:0}
 [data-skin] table.wk code{font-size:13px}
+/* booking calendar */
+.cal{border:1px solid var(--edge,var(--line));border-radius:14px;padding:12px;background:var(--surface,#fff)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-head b{font-size:16px}
+.cal-head span{display:flex;gap:4px}
+.cal-head button{width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+.cal-head button:hover:not(:disabled){background:var(--fill)}
+.cal-head button:disabled{opacity:.3;cursor:default}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px 0;text-align:center}
+.cal-grid .wd{font-size:12px;color:var(--muted);padding:2px 0 6px;text-transform:capitalize}
+.cal-grid button{height:40px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;border-radius:0}
+.cal-grid button:hover:not(:disabled):not(.start):not(.end){background:var(--fill);border-radius:10px}
+.cal-grid button:disabled{color:var(--muted);opacity:.45;cursor:default}
+.cal-grid button{position:relative;display:flex;align-items:center;justify-content:center;padding:0;line-height:1}
+.cal-grid button.busy{color:var(--muted);opacity:1}
+.cal-grid button.busy::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:2px;margin:-1px 0 0 -12px;border-radius:2px;background:var(--coral,#C8553D)}
+.cal-grid button.today{font-weight:700}
+.cal-grid button.in{background:var(--brand-soft,#DDE8E1)}
+.cal-grid button.start{border-top-left-radius:10px;border-bottom-left-radius:10px}
+.cal-grid button.end{border-top-right-radius:10px;border-bottom-right-radius:10px}
+.cal-grid button.start,.cal-grid button.end{background:var(--brand);color:#fff;font-weight:600}
+:root[data-skin="green"][data-theme="dark"] .cal-grid button.in:not(.start):not(.end){background:color-mix(in srgb,var(--brand) 30%,transparent)}
+@media (prefers-color-scheme: dark){:root[data-skin="green"]:not([data-theme="light"]) .cal-grid button.in:not(.start):not(.end){background:color-mix(in srgb,var(--brand) 30%,transparent)}}

@@ -2,10 +2,10 @@
 // Plain ES modules, no build step. Data and photos live in Supabase (see supabase/schema.sql).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { t, getLang, setLang, locale } from './i18n.js?v=42';
-import { agreementHtml } from './agreement.js?v=42';
-import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=42';
-import { statsHtml, mountTeamItems, mountWeekly, mountSources, reasonText } from './pilot.js?v=42';
+import { t, getLang, setLang, locale } from './i18n.js?v=43';
+import { agreementHtml } from './agreement.js?v=43';
+import { myPos, coarse, inTallinn, locate, locateError, turnOn, turnOff, restore, distanceKm, distanceText, farAway, useDistrict, fromHome } from './geo.js?v=43';
+import { statsHtml, mountTeamItems, mountWeekly, mountSources, reasonText } from './pilot.js?v=43';
 
 // The ?v= this file was loaded with. version.txt holds the same number for the live release;
 // open tabs compare the two and offer to reload.
@@ -650,6 +650,55 @@ async function renderHome() {
   });
 }
 
+// ---------- booking calendar ----------
+// A month grid: tap a start day, then an end day. Past days and booked days can't be picked.
+const isoAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function mountCalendar(box, hint, from, to, busyDates, onChange) {
+  const first = today();
+  const last = isoAdd(first, 180);
+  const isBusy = (d) => busyDates.some((r) => d >= r.start_date && d <= r.end_date);
+  const free = (d) => d >= first && d <= last && !isBusy(d);
+  let start = first;
+  while (!free(start) && start < last) start = isoAdd(start, 1);
+  let end = start, picking = false; // picking: start chosen, waiting for the end day
+  let view = start.slice(0, 7);
+  const monthName = (ym) => { const m = new Date(ym + '-01T00:00:00').toLocaleDateString(locale(), { month: 'long', year: 'numeric' }); return m.charAt(0).toUpperCase() + m.slice(1); };
+  const weekdays = [...Array(7)].map((_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(locale(), { weekday: 'short', timeZone: 'UTC' }));
+  const shiftMonth = (ym, n) => { const d = new Date(ym + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+  const draw = () => {
+    const firstDay = view + '-01';
+    const lead = (new Date(firstDay + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday first
+    const days = new Date(Date.UTC(+view.slice(0, 4), +view.slice(5, 7), 0)).getUTCDate();
+    const cells = [...Array(lead)].map(() => '<span></span>');
+    for (let i = 0; i < days; i++) {
+      const d = isoAdd(firstDay, i), busy = isBusy(d), past = d < first || d > last;
+      const cls = [d >= start && d <= end ? 'in' : '', d === start ? 'start' : '', d === end ? 'end' : '', busy ? 'busy' : '', d === first ? 'today' : ''].filter(Boolean).join(' ');
+      cells.push(`<button type="button" class="${cls}" data-d="${d}" ${past || busy ? 'disabled' : ''} aria-pressed="${d >= start && d <= end}" aria-label="${fmtDate(d)}${busy ? ', ' + t('booked') : ''}">${i + 1}</button>`);
+    }
+    box.innerHTML = `<div class="cal-head"><b>${monthName(view)}</b><span><button type="button" data-m="-1" aria-label="${t('Previous month')}" ${view <= first.slice(0, 7) ? 'disabled' : ''}>‹</button><button type="button" data-m="1" aria-label="${t('Next month')}" ${view >= last.slice(0, 7) ? 'disabled' : ''}>›</button></span></div>
+      <div class="cal-grid" role="group" aria-label="${monthName(view)}">${weekdays.map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>`;
+    hint.textContent = picking ? t('Now tap the return day, or the same day again for a one-day rental.')
+      : (start === end ? fmtDate(start) : `${fmtDate(start)} – ${fmtDate(end)}`) + (busyDates.length ? ' · ' + t('Crossed-out days are already booked.') : '');
+  };
+  box.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-m]');
+    if (m) { view = shiftMonth(view, +m.dataset.m); draw(); return; }
+    const b = e.target.closest('[data-d]');
+    if (!b || b.disabled) return;
+    const d = b.dataset.d;
+    if (!picking || d < start) { start = end = d; picking = true; }
+    else {
+      // The range can't jump over a booked day: start again from the tapped day instead.
+      let ok = true; for (let x = start; x <= d; x = isoAdd(x, 1)) if (isBusy(x)) { ok = false; break; }
+      if (ok) { end = d; picking = false; } else { start = end = d; }
+    }
+    from.value = start; to.value = end;
+    draw(); onChange();
+  });
+  from.value = start; to.value = end;
+  draw(); onChange();
+}
+
 // ---------- item page and booking ----------
 async function renderItem(id) {
   setView(`<p class="muted center pad">${t('Loading…')}</p>`);
@@ -697,11 +746,9 @@ async function renderItem(id) {
     <form id="book" class="card stack">
       <h2>${t('Book it')}</h2>
       ${it.profiles?.verified_at ? '' : `<p class="note">${t('This owner is new and has not verified with Stripe yet. Send a request: they verify to confirm it, and you see each step in Rentals. Nothing is charged before that.')}</p>`}
-      <div class="grid2">
-        <label class="field">${t('From')}<input id="from" type="date" min="${today()}" value="${today()}" required></label>
-        <label class="field">${t('To')}<input id="to" type="date" min="${today()}" value="${today()}" required></label>
-      </div>
-      ${busyDates.length ? `<div class="busy"><b>${t('Already booked')}</b><div class="row">${busyDates.map((r) => `<span class="busy-pill">${range(r)}</span>`).join('')}</div></div>` : ''}
+      <input id="from" type="hidden" value="${today()}"><input id="to" type="hidden" value="${today()}">
+      <div class="cal" id="cal"></div>
+      <p class="muted small" id="cal-hint"></p>
       <div class="total" id="sum"></div>
       <label class="field">${t('Message to the owner')}<textarea id="msg" maxlength="500" placeholder="${t('When would you like to pick it up? How can the owner reach you, for example Telegram @name?')}" required></textarea><small>${t('The owner sees this after you send the request.')}</small></label>
       <label class="check"><input type="checkbox" id="agree" required><span>${t('I agree to the <a href="../agreement.html" target="_blank">rental agreement</a>.')}</span></label>
@@ -739,7 +786,7 @@ async function renderItem(id) {
          <div class="spread muted small"><span>${t('Deposit, held on your card and released after the return check')}</span><span>${eur(it.deposit)}</span></div>`;
     document.getElementById('send').disabled = d > MAX_DAYS || !!clash;
   };
-  from.onchange = sum; to.onchange = sum; sum();
+  mountCalendar(document.getElementById('cal'), document.getElementById('cal-hint'), from, to, busyDates, sum);
   document.getElementById('book').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('send');
